@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, waiting: true, location, portions, waitingFor: missing.join(" و ") });
   }
   let smsSent = record.smsSent;
-  if (justCompleted && !smsSent && await claimSmsSend(dateKey)) {
+  if (!smsSent && await claimSmsSend(dateKey)) {
     const meal = await getMealPlan(dateKey);
     const message = buildMealReportMessage({
       galleryCount: record.gallery!, officeCount: record.office!, marketingCount: record.marketing!,
