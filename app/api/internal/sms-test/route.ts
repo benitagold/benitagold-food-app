@@ -42,21 +42,14 @@ export async function POST(req: NextRequest) {
     }, { status: 502 });
   }
 
-  const providerReference =
-    typeof result.raw?.data === "number" || typeof result.raw?.data === "string"
-      ? result.raw.data
-      : null;
-
   console.info("One-time manager SMS test accepted by gateway.", {
     statusCode: result.statusCode ?? null,
-    providerReference,
   });
 
   return NextResponse.json({
     ok: true,
     gatewayAccepted: true,
     statusCode: result.statusCode ?? null,
-    providerReference,
     note: "Gateway acceptance does not confirm handset delivery.",
   });
 }
