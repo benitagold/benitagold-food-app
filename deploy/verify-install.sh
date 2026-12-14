@@ -18,7 +18,8 @@ echo "Redis bridge: OK"
 echo "[4/5] Checking public application API..."
 curl --fail --silent --show-error "${BASE_URL}/api/meal" >/dev/null
 curl --fail --silent --show-error "${BASE_URL}/api/status" >/dev/null
-echo "Application API: OK"
+curl --fail --silent --show-error "${BASE_URL}/api/auth/config" >/dev/null
+echo "Application API and employee login mode: OK"
 
 echo "[5/5] Checking scheduler container..."
 if ! docker compose ps --status running --services | grep -qx cron; then
