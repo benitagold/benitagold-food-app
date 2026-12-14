@@ -48,6 +48,7 @@ export class Redis {
 
   set(key: string, value: unknown, options?: SetOptions): Promise<"OK" | null> {
     const stored = typeof value === "string" ? value : JSON.stringify(value);
+    if (stored === undefined) throw new Error("Redis SET value cannot be undefined.");
     const args: Array<string | number> = ["SET", key, stored];
     if (options?.ex !== undefined) args.push("EX", options.ex);
     if (options?.nx) args.push("NX");

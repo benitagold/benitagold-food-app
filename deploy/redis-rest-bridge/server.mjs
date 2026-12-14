@@ -33,13 +33,14 @@ async function readJson(req) {
 }
 
 async function runRedis(parts) {
-  if (!Array.isArray(parts) || parts.length < 2 || parts.some((part) => !["string", "number"].includes(typeof part))) {
+  if (!Array.isArray(parts) || parts.length < 1 || parts.some((part) => !["string", "number"].includes(typeof part))) {
     throw new Error("Invalid Redis command payload.");
   }
   const command = String(parts[0]).toUpperCase();
-  if (!["GET", "SET", "EVAL", "DEL"].includes(command)) {
+  if (!["PING", "GET", "SET", "EVAL", "DEL"].includes(command)) {
     throw new Error("Redis command is not allowed.");
   }
+  if (command === "PING" && parts.length !== 1) throw new Error("Invalid PING command.");
   if (command === "GET" && parts.length !== 2) throw new Error("Invalid GET command.");
   if (command === "DEL" && parts.length < 2) throw new Error("Invalid DEL command.");
   if (command === "EVAL") {
