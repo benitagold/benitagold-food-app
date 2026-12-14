@@ -8,7 +8,7 @@ type SubmitState =
   | { phase: "idle" }
   | { phase: "submitting" }
   | { phase: "waiting"; waitingFor: string }
-  | { phase: "complete"; totalPeople: number; totalEquivalent: number }
+  | { phase: "complete"; totalPeople: number; totalEquivalent: number; smsSent: boolean }
   | { phase: "error"; message: string };
 interface DayStatus { gallerySubmitted: boolean; officeSubmitted: boolean; marketingSubmitted: boolean; smsSent: boolean; }
 interface MealInfo { name: string; updatedAt: string; }
@@ -37,7 +37,7 @@ function LocationCard({ location, title, responsibleName, disabled, alreadySubmi
       const data = await res.json();
       if (!res.ok || !data.ok) { setSubmitState({ phase: "error", message: data.error ?? "ثبت ناموفق بود." }); return; }
       if (data.waiting) setSubmitState({ phase: "waiting", waitingFor: data.waitingFor });
-      else setSubmitState({ phase: "complete", totalPeople: data.totalPeople, totalEquivalent: data.totalEquivalent });
+      else setSubmitState({ phase: "complete", totalPeople: data.totalPeople, totalEquivalent: data.totalEquivalent, smsSent: data.smsSent === true });
       setPassword("");
     } catch {
       setSubmitState({ phase: "error", message: "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید." });
@@ -79,7 +79,7 @@ function LocationCard({ location, title, responsibleName, disabled, alreadySubmi
           <p className="font-bold">اطلاعات این محل ثبت شد.</p><p className="text-ink/65">منتظر ثبت {submitState.waitingFor} هستیم؛ گزارش نهایی پس از تکمیل همه محل‌ها ارسال می‌شود.</p>
         </div>}
         {submitState.phase === "complete" && <div className="rounded-xl border-2 border-open bg-open/10 p-4 text-sm leading-7">
-          <p className="font-bold text-open">هر سه محل ثبت شدند و گزارش پیامکی ارسال شد.</p>
+          <p className="font-bold text-open">هر سه محل ثبت شدند؛ {submitState.smsSent ? "گزارش پیامکی ارسال شد." : "گزارش در حال ارسال یا بررسی است."}</p>
           <p>جمع افراد: {submitState.totalPeople} · مجموع معادل پرس: {submitState.totalEquivalent}</p>
         </div>}
         {submitState.phase === "error" && <div role="alert" className="rounded-xl border-2 border-closed bg-closed/10 p-4 text-sm leading-7 text-closed">{submitState.message}</div>}
