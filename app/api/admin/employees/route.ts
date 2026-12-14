@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { createEmployee, getAuthMode, hashEmployeePassword, listEmployees, normalizePhone, normalizeUsername, setEmployeeActive, toPublicEmployee } from "@/lib/employee-auth";
+import { createEmployee, getAuthMode, hashEmployeePassword, listEmployees, normalizePhone, normalizeUsername, setEmployeeActive, toPublicEmployee, updateEmployee } from "@/lib/employee-auth";
 import { clearManagerLoginFailures, isManagerLoginBlocked, registerManagerLoginFailure } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 
@@ -51,6 +51,26 @@ export async function POST(req: NextRequest) {
       const result = await createEmployee({ name, phone, username, passwordHash });
       if (result === "duplicate") return NextResponse.json({ ok: false, error: "این شماره موبایل یا نام کاربری قبلاً ثبت شده است." }, { status: 409 });
       return NextResponse.json({ ok: true, created: true });
+    }
+
+    if (body.action === "update") {
+      const oldPhone = typeof body.oldPhone === "string" ? normalizePhone(body.oldPhone) : "";
+      const name = typeof body.name === "string" ? body.name.trim().replace(/\\s+/g, " ") : "";
+      const phone = typeof body.phone === "string" ? normalizePhone(body.phone) : "";
+      const username = mode === "employee" && typeof body.username === "string" ? normalizeUsername(body.username) : null;
+      const employeePassword = mode === "employee" && typeof body.employeePassword === "string" ? body.employeePassword : "";
+      if (!/^09\\d{9}$/.test(oldPhone) || !/^09\\d{9}$/.test(phone)) return NextResponse.json({ ok: false, error: "شماره موبایل معتبر نیست." }, { status: 400 });
+      if (name.length < 2 || name.length > 60) return NextResponse.json({ ok: false, error: "نام باید بین ۲ تا ۶۰ نویسه باشد." }, { status: 400 });
+      if (mode === "employee" && (!username || !/^[a-z0-9._-]{3,40}$/.test(username))) return NextResponse.json({ ok: false, error: "نام کاربری معتبر نیست." }, { status: 400 });
+      let passwordHash: string | null = null;
+      if (employeePassword) {
+        try { passwordHash = hashEmployeePassword(employeePassword); }
+        catch (error) { return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "رمز عبور نامعتبر است." }, { status: 400 }); }
+      }
+      const result = await updateEmployee({ oldPhone, name, phone, username, passwordHash });
+      if (result === "duplicate") return NextResponse.json({ ok: false, error: "این شماره موبایل یا نام کاربری قبلاً ثبت شده است." }, { status: 409 });
+      if (result === "missing") return NextResponse.json({ ok: false, error: "کارمند پیدا نشد." }, { status: 404 });
+      return NextResponse.json({ ok: true, updated: true });
     }
 
     if (body.action === "set-active") {

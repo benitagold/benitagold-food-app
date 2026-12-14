@@ -12,6 +12,7 @@ export default function EmployeeAdminPage() {
   const [phone, setPhone] = useState("");
   const [username, setUsername] = useState("");
   const [employeePassword, setEmployeePassword] = useState("");
+  const [editingPhone, setEditingPhone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -45,6 +46,30 @@ export default function EmployeeAdminPage() {
       setMessage({ ok: false, text: error instanceof Error ? error.message : "ثبت کارمند ناموفق بود." });
     } finally { setBusy(false); }
   }
+  async function saveEdit() {
+    if (!managerPassword || !editingPhone || !name.trim() || !phone.trim() || busy) return;
+    setBusy(true); setMessage(null);
+    try {
+      await call("update", { oldPhone: editingPhone, name, phone, username, employeePassword });
+      setEditingPhone(null); setName(""); setPhone(""); setUsername(""); setEmployeePassword("");
+      await call("list");
+      setMessage({ ok: true, text: "اطلاعات کارمند به‌روزرسانی شد." });
+    } catch (error) {
+      setMessage({ ok: false, text: error instanceof Error ? error.message : "ویرایش کارمند ناموفق بود." });
+    } finally { setBusy(false); }
+  }
+  function beginEdit(employee: Employee) {
+    setEditingPhone(employee.phone);
+    setName(employee.name);
+    setPhone(employee.phone);
+    setUsername(employee.username ?? "");
+    setEmployeePassword("");
+    setMessage(null);
+  }
+  function cancelEdit() {
+    setEditingPhone(null); setName(""); setPhone(""); setUsername(""); setEmployeePassword("");
+  }
+
   async function toggle(employee: Employee) {
     if (busy) return;
     setBusy(true); setMessage(null);
@@ -91,8 +116,18 @@ export default function EmployeeAdminPage() {
             </div>
           </>}
         </div>
-        <button onClick={() => void create()} disabled={busy || !managerPassword || !name.trim() || !phone.trim() || (mode === "employee" && (!username.trim() || !employeePassword))}
-          className="mt-5 w-full rounded-xl bg-gold py-3 font-bold disabled:opacity-50">{busy ? "در حال انجام..." : "ثبت کارمند جدید"}</button>
+        <div className="mt-5 flex gap-2">
+          {editingPhone ? (
+            <>
+              <button onClick={() => void saveEdit()} disabled={busy || !managerPassword || !name.trim() || !phone.trim() || (mode === "employee" && !username.trim())}
+                className="flex-1 rounded-xl bg-gold py-3 font-bold disabled:opacity-50">{busy ? "در حال ذخیره..." : "ذخیره تغییرات"}</button>
+              <button onClick={cancelEdit} disabled={busy} className="rounded-xl border border-ink/15 px-4 py-3 font-bold">انصراف</button>
+            </>
+          ) : (
+            <button onClick={() => void create()} disabled={busy || !managerPassword || !mode || !name.trim() || !phone.trim() || (mode === "employee" && (!username.trim() || !employeePassword))}
+              className="w-full rounded-xl bg-gold py-3 font-bold disabled:opacity-50">{busy ? "در حال انجام..." : "ثبت کارمند جدید"}</button>
+          )}
+        </div>
         {message && <p role="status" className={`mt-4 rounded-xl p-3 text-sm ${message.ok ? "bg-open/10 text-open" : "bg-closed/10 text-closed"}`}>{message.text}</p>}
       </section>
 
@@ -109,6 +144,7 @@ export default function EmployeeAdminPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={`text-xs font-bold ${employee.active ? "text-open" : "text-closed"}`}>{employee.active ? "فعال" : "غیرفعال"}</span>
+                  <button onClick={() => beginEdit(employee)} disabled={busy} className="rounded-lg border border-ink/15 px-3 py-2 text-xs font-bold disabled:opacity-50">ویرایش</button>
                   <button onClick={() => void toggle(employee)} disabled={busy} className="rounded-lg border border-ink/15 px-3 py-2 text-xs font-bold disabled:opacity-50">
                     {employee.active ? "غیرفعال‌سازی" : "فعال‌سازی"}
                   </button>
