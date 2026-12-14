@@ -29,7 +29,8 @@ function normalizeRecord(value: unknown): DayRecord {
     gallery: normalizePortions(v.gallery), galleryAt: typeof v.galleryAt === "string" ? v.galleryAt : null,
     office: normalizePortions(v.office), officeAt: typeof v.officeAt === "string" ? v.officeAt : null,
     marketing: normalizePortions(v.marketing), marketingAt: typeof v.marketingAt === "string" ? v.marketingAt : null,
-    smsSent: v.smsSent === true, smsClaimed: v.smsClaimed === true,\n    smsClaimedAt: typeof v.smsClaimedAt === "string" ? v.smsClaimedAt : null,
+    smsSent: v.smsSent === true, smsClaimed: v.smsClaimed === true,
+    smsClaimedAt: typeof v.smsClaimedAt === "string" ? v.smsClaimedAt : null,
   };
 }
 function keyFor(dateKey: string) { return `benitagold:meal-record:${dateKey}`; }
