@@ -85,7 +85,8 @@ export async function claimSmsSend(dateKey: string): Promise<boolean> {
     local r = cjson.decode(raw)
     if r.smsSent then return 0 end
     local now = tonumber(ARGV[1])
-    local claimedAt = tonumber(r.smsClaimedAt)
+    local claimedAt = nil
+    if r.smsClaimedAt and r.smsClaimedAt ~= cjson.null then claimedAt = tonumber(r.smsClaimedAt) end
     if r.smsClaimed and claimedAt and (now - claimedAt) < 120000 then return 0 end
     r.smsClaimed = true
     r.smsClaimedAt = ARGV[1]
