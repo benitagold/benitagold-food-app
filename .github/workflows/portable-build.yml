@@ -24,6 +24,7 @@ jobs:
           sh -n deploy/cron-loop.sh
           sh -n deploy/verify-install.sh
           node --check deploy/redis-rest-bridge/server.mjs
+          node --check scripts/migrate-upstash-to-local.mjs
 
       - name: Prepare isolated CI configuration
         run: cp .env.example .env

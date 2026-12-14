@@ -37,11 +37,13 @@ async function runRedis(parts) {
     throw new Error("Invalid Redis command payload.");
   }
   const command = String(parts[0]).toUpperCase();
-  if (!["PING", "GET", "SET", "EVAL", "DEL"].includes(command)) {
+  if (!["PING", "GET", "SET", "EVAL", "DEL", "SCAN", "PTTL"].includes(command)) {
     throw new Error("Redis command is not allowed.");
   }
   if (command === "PING" && parts.length !== 1) throw new Error("Invalid PING command.");
   if (command === "GET" && parts.length !== 2) throw new Error("Invalid GET command.");
+  if (command === "PTTL" && parts.length !== 2) throw new Error("Invalid PTTL command.");
+  if (command === "SCAN" && parts.length < 2) throw new Error("Invalid SCAN command.");
   if (command === "DEL" && parts.length < 2) throw new Error("Invalid DEL command.");
   if (command === "EVAL") {
     const keyCount = Number(parts[2]);
