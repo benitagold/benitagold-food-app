@@ -54,7 +54,7 @@ deploy/verify-install.sh http://127.0.0.1:3000
 
 در نصب Docker، برنامه از Redis محلی استفاده می‌کند. لایه دسترسی Redis در `lib/redis.ts` پیاده‌سازی شده و با متغیرهای قدیمی `KV_REST_API_URL` و `KV_REST_API_TOKEN` نیز برای محیط‌های Upstash سازگار است.
 
-برای انتقال سوابق موجود از Upstash، اسکریپت غیرمخرب `scripts/migrate-upstash-to-local.mjs` اضافه شده است؛ این اسکریپت کلیدهای `benitagold:*` و TTL آن‌ها را کپی می‌کند و منبع را حذف نمی‌کند. جزئیات و ترتیب امن اجرا در `deploy/README-FA.md` آمده است.
+برای انتقال سوابق موجود از Upstash، اسکریپت غیرمخرب `scripts/migrate-upstash-to-local.mjs` اضافه شده است؛ این اسکریپت کلیدهای `benitagold:*` و TTL آن‌ها را کپی می‌کند، کلیدهای موجود مقصد را بازنویسی نمی‌کند و منبع را حذف نمی‌کند. جزئیات و ترتیب امن اجرا در `deploy/README-FA.md` آمده است.
 
 ## پیامک
 
