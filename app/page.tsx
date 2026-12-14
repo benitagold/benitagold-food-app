@@ -92,6 +92,7 @@ export default function Page() {
   const [status, setStatus] = useState(() => getOrderWindowStatus());
   const [dayStatus, setDayStatus] = useState<DayStatus | null>(null);
   const [meal, setMeal] = useState<MealInfo | null>(null);
+  const [mealFor, setMealFor] = useState<"today" | "tomorrow">("today");
   useEffect(() => {
     const id = setInterval(() => setStatus(getOrderWindowStatus()), 30_000);
     return () => clearInterval(id);
@@ -99,7 +100,7 @@ export default function Page() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([fetch("/api/status").then((r) => r.json()), fetch("/api/meal").then((r) => r.json())])
-      .then(([s, m]) => { if (!cancelled) { setDayStatus(s); setMeal(m.meal ?? null); } })
+      .then(([s, m]) => { if (!cancelled) { setDayStatus(s); setMeal(m.meal ?? null); setMealFor(m.mealFor === "tomorrow" ? "tomorrow" : "today"); } })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
@@ -114,8 +115,8 @@ export default function Page() {
         <h1 className="text-3xl font-extrabold text-gold sm:text-4xl">برنامه غذایی روزانه بنیتاگلد</h1>
         <p className="max-w-md text-sm leading-7 text-ink/65">مسئول هر محل، تعداد پرس کامل و نصف را برای تمام افراد همان محل ثبت می‌کند.</p>
         {meal ? <div className="w-full rounded-2xl border-2 border-gold bg-paper p-5 text-center shadow-ticket">
-          <p className="mb-1 text-xs font-bold text-ink/55">غذای امروز</p><p className="text-xl font-extrabold text-ink">{meal.name}</p>
-        </div> : <div className="w-full rounded-2xl bg-paper/80 p-4 text-sm text-ink/55">هنوز غذایی برای امروز اعلام نشده است.</div>}
+          <p className="mb-1 text-xs font-bold text-ink/55">{mealFor === "tomorrow" ? "غذای فردا" : "غذای امروز"}</p><p className="text-xl font-extrabold text-ink">{meal.name}</p>
+        </div> : <div className="w-full rounded-2xl bg-paper/80 p-4 text-sm text-ink/55">{mealFor === "tomorrow" ? "هنوز غذای فردا اعلام نشده است." : "هنوز غذایی برای امروز اعلام نشده است."}</div>}
         <p className="text-xs text-ink/50">{status.message}</p>
       </header>
       <LocationCard location="gallery" title="تعداد غذای گالری بنیتا گلد" responsibleName="جناب آقای مراثی"
