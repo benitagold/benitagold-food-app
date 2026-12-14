@@ -10,7 +10,6 @@ import { getMealPlan } from "@/lib/day-record";
 import { sendSms } from "@/lib/sms";
 
 export const runtime = "nodejs";
-const TARGET_PHONE = "09131885395";
 export async function GET(req: NextRequest) {
   if (process.env.VERCEL_ENV !== "production") {
     return NextResponse.json({ ok: true, skipped: "گزارش نهایی فقط در Production اجرا می‌شود." });
@@ -19,6 +18,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
   if (!isOrderDayToday()) return NextResponse.json({ ok: true, skipped: "امروز روز سفارش نیست." });
+
+  const targetPhone = process.env.MANAGER_SMS_PHONE?.replace(/\s+/g, "") ?? "";
+  if (!/^09\\d{9}$/.test(targetPhone)) {
+    return NextResponse.json({ ok: false, error: "شماره مدیر برای دریافت گزارش نهایی در تنظیمات سرور ثبت نشده یا نامعتبر است." }, { status: 503 });
+  }
 
   const dateKey = getTehranDateKey();
   const meal = await getMealPlan(dateKey);
@@ -55,7 +59,7 @@ export async function GET(req: NextRequest) {
       `⏰ زمان ارسال گزارش: ${formatTehranTimestamp()}`,
     ].join("\n");
 
-    const sms = await sendSms({ to: TARGET_PHONE, message });
+    const sms = await sendSms({ to: targetPhone, message });
     if (!sms.ok) {
       await releaseIndividualOrderReport(dateKey);
       console.error("Individual meal final report SMS failed:", sms.error);
