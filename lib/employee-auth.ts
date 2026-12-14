@@ -140,7 +140,8 @@ export async function setEmployeeActive(phone: string, active: boolean): Promise
 }
 
 export function toPublicEmployee(employee: EmployeeRecord): EmployeePublic {
-  const { passwordHash: _passwordHash, ...safe } = employee;
+  const { passwordHash, ...safe } = employee;
+  void passwordHash;
   return safe;
 }
 

@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { cancelEmployeeOtp, getAuthMode, getEmployeeByPhone, isEmployeeLoginBlocked, normalizePhone, registerEmployeeLoginFailure, requestEmployeeOtp } from "@/lib/employee-auth";
+import { cancelEmployeeOtp, getAuthMode, getEmployeeByPhone, isEmployeeLoginBlocked, normalizePhone, requestEmployeeOtp } from "@/lib/employee-auth";
 import { sendVerificationCode } from "@/lib/sms";
 export const runtime = "nodejs";
 function clientIp(req: NextRequest) {
