@@ -1,96 +1,58 @@
-import { handleSchedule } from "@vercel/schedules";
-import {
-  claimManagerMealReminder,
-  getMealPlan,
-} from "@/lib/day-record";
-import {
-  getManagerWindowStatus,
-  getNextTehranDateKey,
-  getTehranClock,
-} from "@/lib/time-window";
+import { NextRequest, NextResponse } from "next/server";
+import { claimManagerMealReminder, getMealPlan } from "@/lib/day-record";
+import { getManagerWindowStatus, getNextTehranDateKey, getTehranClock } from "@/lib/time-window";
 import { sendSms } from "@/lib/sms";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-function getManagerPhone(): string {
-  const phone = process.env.MANAGER_SMS_PHONE?.replace(/\s+/g, "");
-  if (!phone || !/^09\d{9}$/.test(phone)) {
-    throw new Error("MANAGER_SMS_PHONE is missing or invalid.");
-  }
-  return phone;
+function isAuthorized(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET;
+  return Boolean(secret) && req.headers.get("authorization") === `Bearer ${secret}`;
 }
 
-export const POST = handleSchedule(async (metadata) => {
+/**
+ * Portable replacement for the Vercel-only Schedule handler.
+ * The Docker cron runner calls this endpoint every minute. A stable 15-minute
+ * execution key guarantees at most one reminder in each Tehran time slot.
+ */
+export async function GET(req: NextRequest) {
   if (process.env.VERCEL_ENV !== "production") {
-    console.info("Manager meal reminder skipped outside Production.");
-    return;
+    return NextResponse.json({ ok: true, skipped: "یادآوری مدیر فقط در محیط عملیاتی اجرا می‌شود." });
+  }
+  if (!isAuthorized(req)) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  const scheduledAt =
-    metadata.scheduledAt instanceof Date
-      ? metadata.scheduledAt
-      : new Date(String(metadata.scheduledAt));
-
-  if (!Number.isFinite(scheduledAt.getTime())) {
-    throw new Error("Schedule metadata did not include a valid scheduledAt value.");
+  const now = new Date();
+  const clock = getTehranClock(now);
+  const windowStatus = getManagerWindowStatus(now);
+  if (!windowStatus.isOpen || clock.hour < 18 || clock.hour > 23) {
+    return NextResponse.json({ ok: true, skipped: "خارج از بازه یادآوری ثبت غذای فردا." });
   }
 
-  // Vercel may deliver a scheduled run after its nominal time (jitter).
-  // Check the actual Tehran time too, so a delayed 23:45 run cannot send
-  // an unwanted reminder after midnight.
-  const actualNow = new Date();
-  const scheduledClock = getTehranClock(scheduledAt);
-  const actualClock = getTehranClock(actualNow);
-  const scheduledWindow = getManagerWindowStatus(scheduledAt);
-  const actualWindow = getManagerWindowStatus(actualNow);
-
-  if (
-    !scheduledWindow.isOpen ||
-    scheduledClock.hour < 18 ||
-    scheduledClock.hour > 23 ||
-    !actualWindow.isOpen ||
-    actualClock.hour < 18 ||
-    actualClock.hour > 23
-  ) {
-    console.info("Manager meal reminder skipped: outside the Tehran planning window.", {
-      scheduledAt: scheduledAt.toISOString(),
-      actualAt: actualNow.toISOString(),
-      scheduledTehranHour: scheduledClock.hour,
-      actualTehranHour: actualClock.hour,
-    });
-    return;
-  }
-
-  const targetDate = getNextTehranDateKey(actualNow);
+  const targetDate = getNextTehranDateKey(now);
   const existingMeal = await getMealPlan(targetDate);
-
-  // The existence of tomorrow's meal plan is the source of truth. Once saved,
-  // all later 15-minute reminders for this date stop automatically.
   if (existingMeal?.name?.trim()) {
-    console.info("Manager meal reminder skipped: tomorrow's meal is already registered.", {
-      targetDate,
-      updatedAt: existingMeal.updatedAt,
-    });
-    return;
+    return NextResponse.json({ ok: true, skipped: "غذای فردا قبلاً ثبت شده است.", targetDate });
   }
 
-  const claimed = await claimManagerMealReminder(targetDate, metadata.executionId);
+  const quarter = Math.floor(clock.minute / 15);
+  const executionId = `${targetDate}-${String(clock.hour).padStart(2, "0")}-${quarter}`;
+  const claimed = await claimManagerMealReminder(targetDate, executionId);
   if (!claimed) {
-    console.info("Manager meal reminder skipped: this schedule occurrence was already processed.", {
-      targetDate,
-      executionId: metadata.executionId,
-    });
-    return;
+    return NextResponse.json({ ok: true, skipped: "یادآوری این بازه قبلاً پردازش شده است.", targetDate });
   }
 
-  // Recheck after the atomic occurrence claim to narrow the race with a
-  // simultaneous manager save.
+  // Recheck after claiming to avoid a reminder racing with the manager's save.
   const mealAfterClaim = await getMealPlan(targetDate);
   if (mealAfterClaim?.name?.trim()) {
-    console.info("Manager meal reminder skipped: meal was saved during the check.", {
-      targetDate,
-    });
-    return;
+    return NextResponse.json({ ok: true, skipped: "غذا هم‌زمان ثبت شد؛ یادآوری ارسال نشد.", targetDate });
+  }
+
+  const phone = process.env.MANAGER_SMS_PHONE?.replace(/\s+/g, "") ?? "";
+  if (!/^09\d{9}$/.test(phone)) {
+    return NextResponse.json({ ok: false, error: "شماره مدیر در تنظیمات سرور معتبر نیست." }, { status: 503 });
   }
 
   const message = [
@@ -98,25 +60,14 @@ export const POST = handleSchedule(async (metadata) => {
     "هنوز غذای فردا در سامانه ثبت نشده است.",
     "لطفاً تا پایان امشب (ساعت ۲۴ به وقت تهران) نام غذا را ثبت کنید.",
     "پنل مدیر:",
-    "https://benitagold-food-app.vercel.app/admin",
+    `${process.env.APP_BASE_URL?.replace(/\/$/, "") ?? "https://benitagold-food-app.vercel.app"}/admin`,
   ].join("\n");
 
-  const result = await sendSms({ to: getManagerPhone(), message });
-
+  const result = await sendSms({ to: phone, message });
   if (!result.ok) {
-    console.error("Manager meal reminder SMS failed:", {
-      targetDate,
-      executionId: metadata.executionId,
-      error: result.error,
-    });
-    // Throw so the failed schedule is visible in Vercel's Schedules history.
-    // The next 15-minute occurrence has its own executionId and can try again.
-    throw new Error(`Manager meal reminder SMS failed: ${result.error ?? "unknown error"}`);
+    console.error("Manager meal reminder SMS failed:", { targetDate, executionId, error: result.error });
+    return NextResponse.json({ ok: false, error: result.error ?? "ارسال پیامک یادآوری ناموفق بود." }, { status: 502 });
   }
 
-  console.info("Manager meal reminder sent.", {
-    targetDate,
-    executionId: metadata.executionId,
-    scheduledAt: scheduledAt.toISOString(),
-  });
-});
+  return NextResponse.json({ ok: true, sent: true, targetDate, executionId });
+}
