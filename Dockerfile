@@ -4,6 +4,10 @@ COPY package*.json ./
 RUN npm ci
 FROM node:22-alpine AS builder
 WORKDIR /app
+ARG REDIS_REST_URL=http://redis-api:8080
+ARG REDIS_REST_TOKEN=build-only-placeholder-token
+ENV REDIS_REST_URL=$REDIS_REST_URL
+ENV REDIS_REST_TOKEN=$REDIS_REST_TOKEN
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .

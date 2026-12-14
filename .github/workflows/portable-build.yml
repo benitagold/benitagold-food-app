@@ -1,0 +1,43 @@
+name: Portable install validation
+
+on:
+  push:
+    branches:
+      - feature/portable-platform-auth-modes
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate scripts
+        run: |
+          sh -n deploy/cron-loop.sh
+          sh -n deploy/verify-install.sh
+          node --check deploy/redis-rest-bridge/server.mjs
+
+      - name: Validate Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config -q
+
+      - name: Build application image
+        run: docker build --pull -f Dockerfile -t benitagold-food-app:ci .
+
+      - name: Build Redis REST bridge image
+        run: docker build --pull -f deploy/Dockerfile.redis-api -t benitagold-redis-api:ci .
+
+      - name: Build scheduler image
+        run: docker build --pull -f deploy/Dockerfile.cron -t benitagold-cron:ci .
