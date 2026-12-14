@@ -15,7 +15,7 @@ export class Redis {
     this.url = options.url.replace(/\/$/, "");
     this.token = options.token;
     if (!this.url || !this.token) {
-      throw new Error("Redis connection is not configured. Set REDIS_REST_URL and REDIS_REST_TOKEN.");
+      throw new Error("Redis connection is not configured. Set REDIS_REST_URL/REDIS_REST_TOKEN or KV_REST_API_URL/KV_REST_API_TOKEN.");
     }
   }
 

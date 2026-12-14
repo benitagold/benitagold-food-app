@@ -2,8 +2,8 @@ import { Redis } from "@/lib/redis";
 import { getTehranDateKey } from "@/lib/time-window";
 
 const redis = new Redis({
-  url: process.env.REDIS_REST_URL!,
-  token: process.env.REDIS_REST_TOKEN!,
+  url: process.env.REDIS_REST_URL ?? process.env.KV_REST_API_URL!,
+  token: process.env.REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN!,
 });
 
 export type Location = "gallery" | "office" | "marketing";
