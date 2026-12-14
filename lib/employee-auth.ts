@@ -120,6 +120,56 @@ export async function createEmployee(input: {
   return result === "created" ? "created" : "duplicate";
 }
 
+export async function updateEmployee(input: {
+  oldPhone: string;
+  name: string;
+  phone: string;
+  username: string | null;
+  passwordHash: string | null;
+}): Promise<"updated" | "duplicate" | "missing"> {
+  const updated: EmployeeRecord = {
+    id: phoneHash(input.phone).slice(0, 24),
+    name: input.name,
+    phone: input.phone,
+    username: input.username,
+    passwordHash: input.passwordHash,
+    active: true,
+    createdAt: new Date().toISOString(),
+  };
+  const script = `
+    local raw = redis.call('GET', KEYS[1])
+    if not raw then return 'missing' end
+    local employees = cjson.decode(raw)
+    local target = nil
+    for i, current in ipairs(employees) do
+      if current.phone == ARGV[1] then target = i end
+    end
+    if not target then return 'missing' end
+    local incoming = cjson.decode(ARGV[2])
+    for i, current in ipairs(employees) do
+      if i ~= target then
+        if current.phone == incoming.phone then return 'duplicate' end
+        if incoming.username and incoming.username ~= cjson.null and current.username == incoming.username then
+          return 'duplicate'
+        end
+      end
+    end
+    local current = employees[target]
+    current.id = incoming.id
+    current.name = incoming.name
+    current.phone = incoming.phone
+    current.username = incoming.username
+    if incoming.passwordHash and incoming.passwordHash ~= cjson.null then
+      current.passwordHash = incoming.passwordHash
+    end
+    employees[target] = current
+    redis.call('SET', KEYS[1], cjson.encode(employees))
+    return 'updated'
+  `;
+  const result = await redis.eval(script, [EMPLOYEES_KEY], [normalizePhone(input.oldPhone), JSON.stringify(updated)]);
+  return result === "updated" || result === "duplicate" || result === "missing" ? result : "missing";
+}
+
 export async function setEmployeeActive(phone: string, active: boolean): Promise<boolean> {
   const script = `
     local raw = redis.call('GET', KEYS[1])
