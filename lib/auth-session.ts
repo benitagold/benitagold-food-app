@@ -5,6 +5,7 @@ export interface EmployeeSession {
   name: string;
   phone: string;
   username: string | null;
+  mode: "otp" | "employee";
   sessionVersion: number;
   expiresAt: number;
 }
@@ -36,7 +37,7 @@ export function readEmployeeSessionToken(token: string | undefined): EmployeeSes
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as EmployeeSession;
     if (!payload || typeof payload.name !== "string" || typeof payload.phone !== "string" ||
-        typeof payload.expiresAt !== "number" || payload.expiresAt <= Date.now() || typeof payload.sessionVersion !== "number") return null;
+        typeof payload.expiresAt !== "number" || payload.expiresAt <= Date.now() || typeof payload.sessionVersion !== "number" || (payload.mode !== "otp" && payload.mode !== "employee") || payload.mode !== process.env.AUTH_MODE) return null;
     return payload;
   } catch {
     return null;
