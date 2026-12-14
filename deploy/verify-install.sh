@@ -14,6 +14,30 @@ echo "Redis: OK"
 echo "[3/5] Checking private Redis REST bridge..."
 docker compose exec -T redis-api node -e "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 echo "Redis bridge: OK"
+docker compose exec -T app node --input-type=module -e '
+const endpoint = process.env.REDIS_REST_URL;
+const token = process.env.REDIS_REST_TOKEN;
+async function command(parts) {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(parts),
+  });
+  const payload = await response.json();
+  if (!response.ok || payload.error) throw new Error(payload.error || "Redis command failed");
+  return payload.result;
+}
+const key = "benitagold:install-smoke";
+try {
+  await command(["SET", key, "ok", "EX", 30]);
+  const value = await command(["GET", key]);
+  const evaluated = await command(["EVAL", "return redis.call(\\"GET\\", KEYS[1])", 1, key]);
+  if (value !== "ok" || evaluated !== "ok") throw new Error("Redis command result mismatch");
+  console.log("Redis GET/SET/EVAL: OK");
+} finally {
+  await command(["DEL", key]);
+}
+'
 
 echo "[4/5] Checking public application API..."
 curl --fail --silent --show-error "${BASE_URL}/api/meal" >/dev/null
