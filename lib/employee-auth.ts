@@ -19,6 +19,7 @@ export interface EmployeeRecord {
   username: string | null;
   passwordHash: string | null;
   active: boolean;
+  sessionVersion: number;
   createdAt: string;
 }
 export type EmployeePublic = Omit<EmployeeRecord, "passwordHash">;
@@ -99,6 +100,7 @@ export async function createEmployee(input: {
     username: input.username,
     passwordHash: input.passwordHash,
     active: true,
+    sessionVersion: 1,
     createdAt: new Date().toISOString(),
   };
   const script = `
@@ -159,6 +161,7 @@ export async function updateEmployee(input: {
     current.name = incoming.name
     current.phone = incoming.phone
     current.username = incoming.username
+    current.sessionVersion = (current.sessionVersion or 1) + 1
     if incoming.passwordHash and incoming.passwordHash ~= cjson.null then
       current.passwordHash = incoming.passwordHash
     end
@@ -177,7 +180,11 @@ export async function setEmployeeActive(phone: string, active: boolean): Promise
     local employees = cjson.decode(raw)
     for i, employee in ipairs(employees) do
       if employee.phone == ARGV[1] then
-        employee.active = (ARGV[2] == 'true')
+        local nextActive = (ARGV[2] == 'true')
+        if employee.active ~= nextActive then
+          employee.active = nextActive
+          employee.sessionVersion = (employee.sessionVersion or 1) + 1
+        end
         employees[i] = employee
         redis.call('SET', KEYS[1], cjson.encode(employees))
         return 1

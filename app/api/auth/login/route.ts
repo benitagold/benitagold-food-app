@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     }
     await clearEmployeeLoginFailures(ip);
     const response = NextResponse.json({ ok: true, user: { name: employee.name, phone: employee.phone } });
-    return attachEmployeeSession(response, { name: employee.name, phone: employee.phone, username: employee.username });
+    return attachEmployeeSession(response, { name: employee.name, phone: employee.phone, username: employee.username, sessionVersion: employee.sessionVersion });
   } catch (error) {
     console.error("Employee login failed:", error);
     return NextResponse.json({ ok: false, error: "ورود موقتاً امکان‌پذیر نیست؛ تنظیمات سامانه را بررسی کنید." }, { status: 503 });

@@ -5,6 +5,7 @@ export interface EmployeeSession {
   name: string;
   phone: string;
   username: string | null;
+  sessionVersion: number;
   expiresAt: number;
 }
 const COOKIE_NAME = "benitagold_employee_session";
@@ -35,7 +36,7 @@ export function readEmployeeSessionToken(token: string | undefined): EmployeeSes
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as EmployeeSession;
     if (!payload || typeof payload.name !== "string" || typeof payload.phone !== "string" ||
-        typeof payload.expiresAt !== "number" || payload.expiresAt <= Date.now()) return null;
+        typeof payload.expiresAt !== "number" || payload.expiresAt <= Date.now() || typeof payload.sessionVersion !== "number") return null;
     return payload;
   } catch {
     return null;

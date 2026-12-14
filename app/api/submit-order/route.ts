@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   }
 
   const employee = await getEmployeeByPhone(session.phone);
-  if (!employee) {
+  if (!employee || employee.sessionVersion !== session.sessionVersion) {
     return NextResponse.json({ ok: false, error: "حساب پرسنلی شما غیرفعال شده است؛ با مدیر سامانه تماس بگیرید." }, { status: 403 });
   }
 
