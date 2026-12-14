@@ -23,6 +23,9 @@ const LADDER: ((h: string, loc: string) => string)[] = [
   (h, loc) => `🆘 ${h} جان، این آخرین فرصته! فقط ۵ دقیقه تا بسته شدن بازه ثبت مونده. همین الان ثبت کن!`,
 ];
 export async function GET(req: NextRequest) {
+  if (process.env.VERCEL_ENV !== "production") {
+    return NextResponse.json({ ok: true, skipped: "یادآوری پیامکی فقط در Production اجرا می‌شود" });
+  }
   const key = new URL(req.url).searchParams.get("key");
   if (!process.env.REMINDER_SECRET || key !== process.env.REMINDER_SECRET) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });

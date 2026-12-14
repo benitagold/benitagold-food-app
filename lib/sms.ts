@@ -21,6 +21,12 @@ function flattenMessages(messages: IranPayamakResponse["messages"]): string | un
   return Object.entries(messages).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" | ");
 }
 export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
+  // This app's messaging integration is production-only. Block local and
+  // Preview invocations centrally so no route can accidentally send live SMS.
+  if (process.env.VERCEL_ENV !== "production") {
+    return { ok: false, error: "ارسال پیامک فقط در محیط Production فعال است." };
+  }
+
   try {
     const { url, init } = buildRequest(payload);
     const response = await fetch(url, init);

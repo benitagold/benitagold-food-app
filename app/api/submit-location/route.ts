@@ -2,7 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrderWindowStatus, formatTehranTimestamp, getTehranDateKey } from "@/lib/time-window";
 import { sendSms, buildMealReportMessage } from "@/lib/sms";
 import { checkAndRegisterSubmission } from "@/lib/rate-limit";
-import { recordSubmission, markSmsSent, claimSmsSend, releaseSmsClaim, getMealPlan, type Location, type PortionCounts } from "@/lib/day-record";
+import {
+  recordSubmission,
+  archiveDayAfterReportSent,
+  claimSmsSend,
+  releaseSmsClaim,
+  getMealPlan,
+  type Location,
+  type PortionCounts,
+} from "@/lib/day-record";
 export const runtime = "nodejs";
 const TARGET_PHONE = "09131885395";
 const MAX_PORTIONS_PER_FIELD = 1000;
@@ -20,9 +28,18 @@ function expectedPassword(location: Location): string | undefined {
   return process.env.MARKETING_PASSWORD;
 }
 function clientKey(req: NextRequest) {
-  return req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown-client";
+  return req.headers.get("x-real-ip")?.trim()
+    ?? req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
+    ?? "unknown-client";
 }
 export async function POST(req: NextRequest) {
+  if (process.env.VERCEL_ENV !== "production" && process.env.PREVIEW_REDIS_READY !== "true") {
+    return NextResponse.json(
+      { ok: false, error: "نسخه آزمایشی تا زمان اتصال پایگاه داده مستقل فعال نیست." },
+      { status: 503 }
+    );
+  }
+
   let body: RequestBody;
   try { body = await req.json(); }
   catch { return NextResponse.json({ ok: false, error: "بدنه درخواست نامعتبر است." }, { status: 400 }); }
@@ -43,10 +60,45 @@ export async function POST(req: NextRequest) {
   if (typeof password !== "string" || password !== expected) {
     return NextResponse.json({ ok: false, error: "رمز عبور اشتباه است." }, { status: 401 });
   }
-  const guard = checkAndRegisterSubmission(`${clientKey(req)}:${location}`, idempotencyKey);
-  if (!guard.allowed) return NextResponse.json({ ok: false, error: guard.reason ?? "درخواست تکراری است." }, { status: 429 });
+  let guard;
+  try {
+    guard = await checkAndRegisterSubmission(`${clientKey(req)}:${location}`, idempotencyKey);
+  } catch (error) {
+    console.error("Could not apply shared submission rate limit:", error);
+    return NextResponse.json(
+      { ok: false, error: "سامانه کنترل ثبت موقتاً در دسترس نیست. دوباره تلاش کنید." },
+      { status: 503 }
+    );
+  }
+  if (!guard.allowed) {
+    return NextResponse.json(
+      { ok: false, error: guard.reason ?? "درخواست تکراری است." },
+      { status: 429 }
+    );
+  }
   const portions: PortionCounts = { full: fullCount, half: halfCount };
-  const { record, justCompleted, dateKey } = await recordSubmission(location as Location, portions);
+  let submission: Awaited<ReturnType<typeof recordSubmission>>;
+  try {
+    submission = await recordSubmission(location as Location, portions);
+  } catch (error) {
+    console.error("Could not persist location submission:", error);
+    return NextResponse.json(
+      { ok: false, error: "ذخیره اطلاعات موقتاً ناموفق بود. دوباره تلاش کنید." },
+      { status: 503 }
+    );
+  }
+  const { record, justCompleted, locked, reporting, dateKey } = submission;
+  if (locked || reporting) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: locked
+          ? "گزارش این روز نهایی و بایگانی شده است؛ ثبت جدید امکان‌پذیر نیست."
+          : "گزارش نهایی در حال ارسال است؛ پس از پایان ارسال، ثبت جدید برای این روز بسته می‌شود.",
+      },
+      { status: 409 }
+    );
+  }
   const missing = (["gallery", "office", "marketing"] as Location[])
     .filter((key) => record[key] === null).map((key) => LOCATION_LABELS[key]);
   if (missing.length) {
@@ -66,8 +118,14 @@ export async function POST(req: NextRequest) {
         ok: false, error: `اطلاعات ثبت شد اما ارسال پیامک ناموفق بود: ${sms.error ?? "خطای نامشخص"}`,
       }, { status: 502 });
     }
-    await markSmsSent(dateKey);
+    const archived = await archiveDayAfterReportSent(dateKey, "all-submissions-complete");
+    if (!archived) {
+      console.error("Report SMS sent but day archive did not complete:", { dateKey });
+    }
     smsSent = true;
+  } else if (smsSent) {
+    // Recover an archive if the process stopped after marking the SMS as sent.
+    await archiveDayAfterReportSent(dateKey, "recovered-after-report");
   }
   const totalPeople = [record.gallery, record.office, record.marketing].reduce((s, p) => s + (p ? p.full + p.half : 0), 0);
   const totalEquivalent = [record.gallery, record.office, record.marketing].reduce((s, p) => s + (p ? p.full + p.half / 2 : 0), 0);

@@ -5,6 +5,9 @@ import { sendSms } from "@/lib/sms";
 export const runtime = "nodejs";
 const MARASI_PHONE = "09132099904";
 export async function GET(req: NextRequest) {
+  if (process.env.VERCEL_ENV !== "production") {
+    return NextResponse.json({ ok: true, skipped: "این پیامک فقط در Production اجرا می‌شود" });
+  }
   if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
