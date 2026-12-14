@@ -88,7 +88,7 @@ export default function EmployeeAdminPage() {
       <section className="rounded-3xl bg-paper p-6 text-ink shadow-ticket sm:p-8">
         <p className="mb-2 text-sm font-bold text-gold">BENITA GOLD · EMPLOYEES</p>
         <h1 className="mb-2 text-2xl font-extrabold">مدیریت کارکنان</h1>
-        <p className="mb-6 text-sm leading-7 text-ink/60">مدیر می‌تواند حساب پرسنلی بسازد و دسترسی افراد را فعال یا غیرفعال کند.</p>
+        <p className="mb-6 text-sm leading-7 text-ink/60">مدیر می‌تواند حساب بسازد، مشخصات و رمز را ویرایش کند و دسترسی افراد را فعال یا غیرفعال کند.</p>
         <label htmlFor="manager-password" className="mb-2 block text-sm font-semibold">رمز مدیر</label>
         <div className="mb-5 flex gap-2">
           <input id="manager-password" type="password" value={managerPassword} onChange={(e) => setManagerPassword(e.target.value)}
