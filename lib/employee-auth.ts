@@ -136,6 +136,7 @@ export async function updateEmployee(input: {
     username: input.username,
     passwordHash: input.passwordHash,
     active: true,
+    sessionVersion: 1,
     createdAt: new Date().toISOString(),
   };
   const script = `
