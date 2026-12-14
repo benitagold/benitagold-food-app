@@ -159,6 +159,11 @@ export async function requestEmployeeOtp(phone: string, code: string): Promise<"
   }
 }
 
+export async function cancelEmployeeOtp(phone: string): Promise<void> {
+  const hash = phoneHash(phone);
+  await redis.del(`benitagold:otp:${hash}`, `benitagold:otp-rate:${hash}`);
+}
+
 export async function consumeEmployeeOtp(phone: string, code: string): Promise<"verified" | "invalid" | "expired" | "locked"> {
   const hash = phoneHash(phone);
   const script = `
