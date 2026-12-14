@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 function authorized(req: NextRequest): boolean {
   const expected = process.env.CRON_SECRET;
-  const supplied = req.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const supplied = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!expected || !supplied) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
@@ -21,8 +21,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  const phone = process.env.MANAGER_SMS_PHONE?.replace(/\\s+/g, "");
-  if (!phone || !/^09\\d{9}$/.test(phone)) {
+  const phone = process.env.MANAGER_SMS_PHONE?.replace(/\s+/g, "");
+  if (!phone || !/^09\d{9}$/.test(phone)) {
     return NextResponse.json({ ok: false, error: "Manager phone is missing or invalid." }, { status: 503 });
   }
 
