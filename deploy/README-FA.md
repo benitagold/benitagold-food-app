@@ -16,7 +16,7 @@
 ## نصب
 1. سورس پروژه را روی سرور قرار دهید.
 2. از `.env.example` یک فایل `.env` بسازید.
-3. برای `REDIS_PASSWORD`، `REDIS_REST_TOKEN`، `CRON_SECRET` و رمز مدیر، مقادیر تصادفی و قوی و جداگانه قرار دهید.
+3. برای `REDIS_PASSWORD`، `REDIS_REST_TOKEN`، `CRON_SECRET` و رمز مدیر، مقادیر تصادفی و قوی و جداگانه قرار دهید. برای ساخت رشته‌های امن می‌توانید از `openssl rand -hex 32` استفاده کنید؛ برای هر متغیر یک مقدار جداگانه بسازید.
 4. کلید API و خط ارسال IranPayamak را وارد کنید. هیچ‌کدام از مقادیر واقعی را در Git یا ZIP عمومی قرار ندهید.
 5. اجرا کنید:
 
@@ -40,8 +40,9 @@ deploy/verify-install.sh http://127.0.0.1:3000
 داده‌ها در volume به نام `redis_data` نگهداری می‌شوند و با حذف یا بازسازی کانتینر Redis از بین نمی‌روند. برای تهیه snapshot:
 
 ```bash
-docker compose exec redis redis-cli -a "$REDIS_PASSWORD" --no-auth-warning BGSAVE
-docker compose cp redis:/data/dump.rdb ./backup/dump.rdb
+mkdir -p backup
+docker compose exec -T redis sh -lc 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --no-auth-warning --rdb /data/backup.rdb'
+docker compose cp redis:/data/backup.rdb ./backup/redis-backup.rdb
 ```
 
 پوشه `backup` را قبل از اجرای دستور ایجاد کنید و فایل پشتیبان را خارج از سرور اصلی نیز نگهداری کنید. بازیابی نسخه پشتیبان باید ابتدا روی محیط آزمایشی تمرین شود.

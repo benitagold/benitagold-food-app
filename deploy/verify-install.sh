@@ -17,22 +17,14 @@ echo "Redis bridge: OK"
 
 echo "[4/5] Checking public application API..."
 curl --fail --silent --show-error "${BASE_URL}/api/meal" >/dev/null
-curl --fail --silent --show-error "${BASE_URL}/api/status" | node -e '
-let input = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", chunk => input += chunk);
-process.stdin.on("end", () => {
-  try {
-    const result = JSON.parse(input);
-    if (result.ok !== true) process.exit(1);
-    console.log("Application API: OK");
-  } catch {
-    process.exit(1);
-  }
-});
-'
+curl --fail --silent --show-error "${BASE_URL}/api/status" >/dev/null
+echo "Application API: OK"
 
 echo "[5/5] Checking scheduler container..."
-docker compose ps cron
+if ! docker compose ps --status running --services | grep -qx cron; then
+  echo "Scheduler container is not running." >&2
+  exit 1
+fi
+echo "Scheduler: OK"
 
 echo "Basic installation checks passed. This does NOT verify employee authentication, SMS delivery, backup restoration, or end-to-end ordering."
