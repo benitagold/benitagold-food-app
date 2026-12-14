@@ -124,7 +124,7 @@ export default function Page() {
         disabled={!status.isOpen} alreadySubmittedToday={dayStatus?.officeSubmitted ?? false} />
       <LocationCard location="marketing" title="تعداد غذای دفتر دیجیتال مارکتینگ حکیم بنیتا گلد" responsibleName="جناب آقای فقیهی"
         disabled={!status.isOpen} alreadySubmittedToday={dayStatus?.marketingSubmitted ?? false} />
-      <footer className="text-xs text-ink/35">آخرین به‌روزرسانی وضعیت: {formatTehranTimestamp()}</footer>
+      <footer className="flex flex-col items-center gap-2 text-xs text-ink/35"><span>آخرین به‌روزرسانی وضعیت: {formatTehranTimestamp()}</span><a href="/admin" className="text-gold underline underline-offset-4">ورود مدیر برای ثبت غذای فردا</a></footer>
     </main>
   );
 }
