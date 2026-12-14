@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTodayRecord } from "@/lib/day-record";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const { record } = await getTodayRecord();
