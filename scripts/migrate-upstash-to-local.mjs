@@ -45,13 +45,16 @@ do {
     if (value === null || value === undefined) { skipped += 1; continue; }
     const ttl = Number(await command(upstreamUrl, upstreamToken, ["PTTL", String(key)]));
     if (ttl === -2 || ttl === 0) { skipped += 1; continue; }
-    const setArgs = ["SET", String(key), String(value)];
+    const storedValue = typeof value === "string" ? value : JSON.stringify(value);
+    if (storedValue === undefined) { skipped += 1; continue; }
+    const setArgs = ["SET", String(key), storedValue];
     if (ttl > 0) setArgs.push("PX", String(ttl));
+    setArgs.push("NX");
     const result = await command(localUrl, localToken, setArgs);
-    if (result !== "OK") throw new Error("Could not copy key: " + String(key));
-    copied += 1;
+    if (result === "OK") copied += 1;
+    else skipped += 1;
     if (copied % 100 === 0) console.log("Copied " + copied + " keys...");
   }
 } while (cursor !== "0");
 
-console.log(JSON.stringify({ pattern, scanned, copied, skipped, sourcePreserved: true }, null, 2));
+console.log(JSON.stringify({ pattern, scanned, copied, skipped, sourcePreserved: true, localKeysNeverOverwritten: true }, null, 2));
