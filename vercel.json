@@ -17,7 +17,7 @@
     "manager-meal-reminder": {
       "schedule": "*/15 18-23 * * *",
       "timezone": "Asia/Tehran",
-      "function": "app/api/cron/manager-meal-reminder/route",
+      "function": "app/api/cron/manager-meal-reminder/route.ts",
       "jitter": 15
     }
   },
