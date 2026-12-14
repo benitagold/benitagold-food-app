@@ -145,6 +145,12 @@ export function toPublicEmployee(employee: EmployeeRecord): EmployeePublic {
   return safe;
 }
 
+export async function claimOtpRequestIp(clientKey: string): Promise<boolean> {
+  const key = `benitagold:otp-ip-rate:${phoneHash(clientKey)}`;
+  const result = await redis.set(key, "1", { ex: 10, nx: true });
+  return result === "OK";
+}
+
 export async function requestEmployeeOtp(phone: string, code: string): Promise<"sent-ready" | "cooldown"> {
   const hash = phoneHash(phone);
   const rateKey = `benitagold:otp-rate:${hash}`;

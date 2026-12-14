@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { cancelEmployeeOtp, getAuthMode, getEmployeeByPhone, isEmployeeLoginBlocked, normalizePhone, requestEmployeeOtp } from "@/lib/employee-auth";
+import { cancelEmployeeOtp, claimOtpRequestIp, getAuthMode, getEmployeeByPhone, isEmployeeLoginBlocked, normalizePhone, requestEmployeeOtp } from "@/lib/employee-auth";
 import { sendVerificationCode } from "@/lib/sms";
 export const runtime = "nodejs";
 function clientIp(req: NextRequest) {
@@ -15,6 +15,7 @@ export async function POST(req: NextRequest) {
   const ip = clientIp(req);
   try {
     if (await isEmployeeLoginBlocked(ip)) return NextResponse.json({ ok: false, error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید." }, { status: 429 });
+    if (!(await claimOtpRequestIp(ip))) return NextResponse.json({ ok: false, error: "برای درخواست کد جدید چند ثانیه صبر کنید." }, { status: 429 });
     const employee = await getEmployeeByPhone(phone);
     // Do not disclose whether a phone number belongs to an employee.
     if (!employee) return NextResponse.json({ ok: true, message: "اگر شماره در فهرست کارکنان فعال باشد، کد ورود ارسال می‌شود." });
