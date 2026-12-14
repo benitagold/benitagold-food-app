@@ -36,8 +36,8 @@ export class Redis {
       throw new Error(payload?.error ?? `Redis command failed (HTTP ${response.status}).`);
     }
     let result = payload.result;
-    if (String(parts[0]).toUpperCase() === "GET" && typeof result === "string") {
-      try { result = JSON.parse(result); } catch { /* Plain Redis string value. */ }
+    if (String(parts[0]).toUpperCase() === "GET" && typeof result === "string" && (result.startsWith("{") || result.startsWith("["))) {
+      try { result = JSON.parse(result); } catch { /* Keep plain Redis strings unchanged. */ }
     }
     return result as T;
   }
