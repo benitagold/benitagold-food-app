@@ -1,17 +1,8 @@
-
 {
   "crons": [
     {
-      "path": "/api/cron/check-gallery",
-      "schedule": "45 6 * * *"
-    },
-    {
-      "path": "/api/cron/notify-open",
-      "schedule": "30 5 * * *"
-    },
-    {
       "path": "/api/cron/final-report",
-      "schedule": "30 7 * * *"
+      "schedule": "30 5 * * *"
     }
   ],
   "schedules": {

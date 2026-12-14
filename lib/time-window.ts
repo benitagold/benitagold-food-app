@@ -1,11 +1,6 @@
-/**
- * All scheduling decisions use Asia/Tehran, regardless of the Vercel region.
- * Meal entry: Saturday-Wednesday, 09:00-11:00 (existing business rule).
- * Manager meal planning: every day, 18:00-24:00, for the following Tehran day.
- */
+/** All scheduling decisions use Asia/Tehran, regardless of the Vercel region. */
 const ALLOWED_WEEKDAYS = new Set([6, 0, 1, 2, 3]);
 const OPEN_HOUR = 9;
-const CLOSE_HOUR = 11;
 const MANAGER_OPEN_HOUR = 18;
 const TIMEZONE = "Asia/Tehran";
 const WEEKDAY_LABELS_FA: Record<number, string> = {
@@ -16,7 +11,6 @@ const WEEKDAY_LABELS_FA: Record<number, string> = {
 export interface TehranClock {
   weekday: number; hour: number; minute: number; weekdayLabel: string; isoLikeString: string;
 }
-
 export function getTehranClock(date: Date = new Date()): TehranClock {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: TIMEZONE, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
@@ -29,41 +23,38 @@ export function getTehranClock(date: Date = new Date()): TehranClock {
   const weekday = weekdayMap[weekdayShort] ?? 0;
   return { weekday, hour, minute, weekdayLabel: WEEKDAY_LABELS_FA[weekday], isoLikeString: date.toISOString() };
 }
-
 export interface WindowStatus {
   isOpen: boolean; isHoliday: boolean; holidayName: string | null; clock: TehranClock; message: string;
 }
-
 export function getOrderWindowStatus(date: Date = new Date()): WindowStatus {
   const clock = getTehranClock(date);
-  const holidayName = getHolidayName(date);
-  const holiday = holidayName !== null;
-  const isOpen = ALLOWED_WEEKDAYS.has(clock.weekday) && clock.hour >= OPEN_HOUR && clock.hour < CLOSE_HOUR && !holiday;
-  const message = holiday
-    ? `امروز تعطیل رسمی (${holidayName}) است — ثبت سفارش غیرفعال است.`
+  const inWindow = clock.hour >= MANAGER_OPEN_HOUR || clock.hour < OPEN_HOUR;
+  const targetDateKey = clock.hour >= MANAGER_OPEN_HOUR ? getNextTehranDateKey(date) : getTehranDateKey(date);
+  const targetDate = new Date(`${targetDateKey}T12:00:00.000Z`);
+  const targetClock = getTehranClock(targetDate);
+  const holidayName = getHolidayName(targetDate);
+  const isHoliday = holidayName !== null;
+  const isOpen = inWindow && ALLOWED_WEEKDAYS.has(targetClock.weekday) && !isHoliday;
+  const message = isHoliday
+    ? `روز سفارش تعطیل رسمی (${holidayName}) است؛ ثبت سفارش غیرفعال است.`
     : isOpen
-      ? "ثبت سفارش هم‌اکنون فعال است."
-      : "ثبت سفارش فقط از شنبه تا چهارشنبه، ساعت ۹ تا ۱۱ فعال است.";
-  return { isOpen, isHoliday: holiday, holidayName, clock, message };
+      ? "ثبت سفارش غذای روز فعال است. هر شخص فقط سفارش خودش را ثبت کند."
+      : "ثبت سفارش از زمان ثبت غذای فردا تا ساعت ۹ صبح روز سفارش فعال است.";
+  return { isOpen, isHoliday, holidayName, clock, message };
 }
-
-/** Manager may define tomorrow's meal from 18:00 inclusive until midnight exclusive. */
 export function getManagerWindowStatus(date: Date = new Date()) {
   const clock = getTehranClock(date);
   const isOpen = clock.hour >= MANAGER_OPEN_HOUR;
   return {
-    isOpen,
-    clock,
+    isOpen, clock,
     message: isOpen
       ? "زمان ثبت غذای فردا فعال است."
       : "ثبت غذای فردا هر روز از ساعت ۱۸ تا ۲۴ به وقت تهران فعال می‌شود.",
   };
 }
-
 export function formatTehranTimestamp(date: Date = new Date()): string {
   return new Intl.DateTimeFormat("fa-IR", { timeZone: TIMEZONE, dateStyle: "full", timeStyle: "short" }).format(date);
 }
-
 function tehranDateParts(date: Date) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit",
@@ -83,8 +74,10 @@ export function getNextTehranDateKey(date: Date = new Date()): string {
   const y = Number(parts.find((x) => x.type === "year")?.value);
   const m = Number(parts.find((x) => x.type === "month")?.value);
   const d = Number(parts.find((x) => x.type === "day")?.value);
-  // Noon UTC avoids DST/midnight edge cases; the result is converted back to Tehran date.
   return getTehranDateKey(new Date(Date.UTC(y, m - 1, d + 1, 12)));
+}
+export function getOrderTargetDateKey(date: Date = new Date()): string {
+  return getTehranClock(date).hour >= MANAGER_OPEN_HOUR ? getNextTehranDateKey(date) : getTehranDateKey(date);
 }
 export function isOrderDayToday(date: Date = new Date()): boolean {
   const clock = getTehranClock(date);
