@@ -8,11 +8,11 @@ export interface DayRecord {
   gallery: PortionCounts | null; galleryAt: string | null;
   office: PortionCounts | null; officeAt: string | null;
   marketing: PortionCounts | null; marketingAt: string | null;
-  smsSent: boolean;
+  smsSent: boolean; smsClaimed: boolean; smsClaimedAt: string | null;
 }
 export interface MealPlan { name: string; updatedAt: string; }
 function emptyRecord(): DayRecord {
-  return { gallery: null, galleryAt: null, office: null, officeAt: null, marketing: null, marketingAt: null, smsSent: false };
+  return { gallery: null, galleryAt: null, office: null, officeAt: null, marketing: null, marketingAt: null, smsSent: false, smsClaimed: false, smsClaimedAt: null };
 }
 function normalizePortions(value: unknown): PortionCounts | null {
   if (value === null || value === undefined) return null;
@@ -29,7 +29,7 @@ function normalizeRecord(value: unknown): DayRecord {
     gallery: normalizePortions(v.gallery), galleryAt: typeof v.galleryAt === "string" ? v.galleryAt : null,
     office: normalizePortions(v.office), officeAt: typeof v.officeAt === "string" ? v.officeAt : null,
     marketing: normalizePortions(v.marketing), marketingAt: typeof v.marketingAt === "string" ? v.marketingAt : null,
-    smsSent: v.smsSent === true,
+    smsSent: v.smsSent === true, smsClaimed: v.smsClaimed === true,\n    smsClaimedAt: typeof v.smsClaimedAt === "string" ? v.smsClaimedAt : null,
   };
 }
 function keyFor(dateKey: string) { return `benitagold:meal-record:${dateKey}`; }
@@ -63,7 +63,7 @@ export async function recordSubmission(location: Location, portions: PortionCoun
     local r
     if raw then r = cjson.decode(raw) else
       r = {gallery=cjson.null,galleryAt=cjson.null,office=cjson.null,officeAt=cjson.null,
-           marketing=cjson.null,marketingAt=cjson.null,smsSent=false}
+           marketing=cjson.null,marketingAt=cjson.null,smsSent=false,smsClaimed=false,smsClaimedAt=cjson.null}
     end
     local was = (r.gallery ~= cjson.null and r.office ~= cjson.null and r.marketing ~= cjson.null)
     local loc = ARGV[1]
@@ -76,12 +76,43 @@ export async function recordSubmission(location: Location, portions: PortionCoun
   const result = (await redis.eval(script, [key], [location, JSON.stringify(portions), new Date().toISOString()])) as [string, string];
   return { record: normalizeRecord(JSON.parse(result[0])), justCompleted: result[1] === "1", dateKey };
 }
+/** Atomic lease so the completion request and final-report cron cannot send twice. */
+export async function claimSmsSend(dateKey: string): Promise<boolean> {
+  const script = `
+    local raw = redis.call('GET', KEYS[1])
+    if not raw then return 0 end
+    local r = cjson.decode(raw)
+    if r.smsSent then return 0 end
+    local now = tonumber(ARGV[1])
+    local claimedAt = tonumber(r.smsClaimedAt)
+    if r.smsClaimed and claimedAt and (now - claimedAt) < 120000 then return 0 end
+    r.smsClaimed = true
+    r.smsClaimedAt = ARGV[1]
+    redis.call('SET', KEYS[1], cjson.encode(r), 'EX', 259200)
+    return 1
+  `;
+  const result = await redis.eval(script, [keyFor(dateKey)], [String(Date.now())]);
+  return Number(result) === 1;
+}
+export async function releaseSmsClaim(dateKey: string): Promise<void> {
+  const script = `
+    local raw = redis.call('GET', KEYS[1])
+    if not raw then return 0 end
+    local r = cjson.decode(raw)
+    if not r.smsSent then r.smsClaimed = false; r.smsClaimedAt = cjson.null end
+    redis.call('SET', KEYS[1], cjson.encode(r), 'EX', 259200)
+    return 1
+  `;
+  await redis.eval(script, [keyFor(dateKey)], []);
+}
 export async function markSmsSent(dateKey: string): Promise<void> {
   const script = `
     local raw = redis.call('GET', KEYS[1])
     if not raw then return 0 end
     local r = cjson.decode(raw)
     r.smsSent = true
+    r.smsClaimed = false
+    r.smsClaimedAt = cjson.null
     redis.call('SET', KEYS[1], cjson.encode(r), 'EX', 259200)
     return 1
   `;
