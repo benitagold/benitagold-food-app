@@ -1,0 +1,64 @@
+type RedisOptions = { url: string; token: string };
+type SetOptions = { ex?: number; nx?: boolean };
+
+/**
+ * Small Redis REST client compatible with the subset of @upstash/redis used
+ * by this application. In Docker, REDIS_REST_URL points to the private
+ * redis-cli bridge; a direct Upstash REST URL remains supported for hosted
+ * deployments and data migration.
+ */
+export class Redis {
+  private readonly url: string;
+  private readonly token: string;
+
+  constructor(options: RedisOptions) {
+    this.url = options.url.replace(/\/$/, "");
+    this.token = options.token;
+    if (!this.url || !this.token) {
+      throw new Error("Redis connection is not configured. Set REDIS_REST_URL and REDIS_REST_TOKEN.");
+    }
+  }
+
+  private async command<T>(parts: Array<string | number>): Promise<T> {
+    const response = await fetch(this.url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(parts),
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => null) as { result?: unknown; error?: string } | null;
+    if (!response.ok || !payload || payload.error) {
+      throw new Error(payload?.error ?? `Redis command failed (HTTP ${response.status}).`);
+    }
+    let result = payload.result;
+    if (String(parts[0]).toUpperCase() === "GET" && typeof result === "string") {
+      try { result = JSON.parse(result); } catch { /* Plain Redis string value. */ }
+    }
+    return result as T;
+  }
+
+  get<T>(key: string): Promise<T | null> {
+    return this.command<T | null>(["GET", key]);
+  }
+
+  set(key: string, value: unknown, options?: SetOptions): Promise<"OK" | null> {
+    const stored = typeof value === "string" ? value : JSON.stringify(value);
+    const args: Array<string | number> = ["SET", key, stored];
+    if (options?.ex !== undefined) args.push("EX", options.ex);
+    if (options?.nx) args.push("NX");
+    return this.command<"OK" | null>(args);
+  }
+
+  eval(script: string, keys: string[], args: Array<string | number>): Promise<unknown> {
+    return this.command(["EVAL", script, keys.length, ...keys, ...args]);
+  }
+
+  del(...keys: string[]): Promise<number> {
+    return this.command<number>(["DEL", ...keys]);
+  }
+}

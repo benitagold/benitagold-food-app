@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { Redis } from "@upstash/redis";
+import { Redis } from "@/lib/redis";
 
 const redis = new Redis({
-  url: process.env.KV_REST_API_URL!,
-  token: process.env.KV_REST_API_TOKEN!,
+  url: process.env.REDIS_REST_URL!,
+  token: process.env.REDIS_REST_TOKEN!,
 });
 const ACTIVE_TTL_SECONDS = 3 * 24 * 60 * 60;
 

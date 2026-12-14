@@ -1,4 +1,41 @@
 services:
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis-api:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.redis-api
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDIS_REST_TOKEN: ${REDIS_REST_TOKEN:?Set REDIS_REST_TOKEN in .env}
+      PORT: 8080
+    expose:
+      - "8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   app:
     build:
       context: .
@@ -12,24 +49,33 @@ services:
       PORT: 3000
       HOSTNAME: 0.0.0.0
       TZ: Asia/Tehran
+      REDIS_REST_URL: http://redis-api:8080
+      REDIS_REST_TOKEN: ${REDIS_REST_TOKEN:?Set REDIS_REST_TOKEN in .env}
     ports:
       - "${APP_PORT:-3000}:3000"
+    depends_on:
+      redis-api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/meal').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+
   cron:
     build:
       context: .
       dockerfile: deploy/Dockerfile.cron
     restart: unless-stopped
-    env_file: [.env]
     environment:
       APP_BASE_URL: http://app:3000
+      CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET in .env}
       CRON_INTERVAL_SECONDS: 60
       TZ: Asia/Tehran
     depends_on:
       app:
         condition: service_healthy
+
+volumes:
+  redis_data:
