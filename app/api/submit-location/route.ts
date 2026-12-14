@@ -52,17 +52,22 @@ export async function POST(req: NextRequest) {
   if (missing.length) {
     return NextResponse.json({ ok: true, waiting: true, location, portions, waitingFor: missing.join(" و ") });
   }
-  let smsSent = record.smsSent;\n  if (justCompleted && !smsSent && await claimSmsSend(dateKey)) {
+  let smsSent = record.smsSent;
+  if (justCompleted && !smsSent && await claimSmsSend(dateKey)) {
     const meal = await getMealPlan(dateKey);
     const message = buildMealReportMessage({
       galleryCount: record.gallery!, officeCount: record.office!, marketingCount: record.marketing!,
       timestampFa: formatTehranTimestamp(), mealName: meal?.name,
     });
     const sms = await sendSms({ to: TARGET_PHONE, message });
-    if (!sms.ok) return NextResponse.json({
-      ok: false, error: `اطلاعات ثبت شد اما ارسال پیامک ناموفق بود: ${sms.error ?? "خطای نامشخص"}`,
-    }, { status: 502 });
+    if (!sms.ok) {
+      await releaseSmsClaim(dateKey);
+      return NextResponse.json({
+        ok: false, error: `اطلاعات ثبت شد اما ارسال پیامک ناموفق بود: ${sms.error ?? "خطای نامشخص"}`,
+      }, { status: 502 });
+    }
     await markSmsSent(dateKey);
+    smsSent = true;
   }
   const totalPeople = [record.gallery, record.office, record.marketing].reduce((s, p) => s + (p ? p.full + p.half : 0), 0);
   const totalEquivalent = [record.gallery, record.office, record.marketing].reduce((s, p) => s + (p ? p.full + p.half / 2 : 0), 0);
