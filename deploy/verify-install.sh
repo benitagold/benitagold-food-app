@@ -31,7 +31,7 @@ const key = "benitagold:install-smoke";
 try {
   await command(["SET", key, "ok", "EX", 30]);
   const value = await command(["GET", key]);
-  const evaluated = await command(["EVAL", "return redis.call(\\"GET\\", KEYS[1])", 1, key]);
+  const evaluated = await command(["EVAL", "return redis.call(string.char(71,69,84), KEYS[1])", 1, key]);
   if (value !== "ok" || evaluated !== "ok") throw new Error("Redis command result mismatch");
   console.log("Redis GET/SET/EVAL: OK");
 } finally {
