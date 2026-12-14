@@ -36,8 +36,10 @@ export function readEmployeeSessionToken(token: string | undefined): EmployeeSes
     const actual = Buffer.from(signature, "base64url");
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as EmployeeSession;
+    const activeMode = (process.env.AUTH_MODE || "").trim().toLowerCase();
     if (!payload || typeof payload.name !== "string" || typeof payload.phone !== "string" ||
-        typeof payload.expiresAt !== "number" || payload.expiresAt <= Date.now() || typeof payload.sessionVersion !== "number" || (payload.mode !== "otp" && payload.mode !== "employee") || payload.mode !== process.env.AUTH_MODE) return null;
+        typeof payload.expiresAt !== "number" || payload.expiresAt <= Date.now() || typeof payload.sessionVersion !== "number" ||
+        (payload.mode !== "otp" && payload.mode !== "employee") || payload.mode !== activeMode) return null;
     return payload;
   } catch {
     return null;
