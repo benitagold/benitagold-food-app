@@ -1,3 +1,4 @@
+
 import type { Config } from "tailwindcss";
 
 const config: Config = {
@@ -24,7 +25,7 @@ const config: Config = {
         ink: "#20261F",
       },
       fontFamily: {
-        vazir: ["Vazirmatn", "system-ui", "sans-serif"],
+        vazir: ["Doran", "system-ui", "sans-serif"],
       },
       boxShadow: {
         ticket: "0 18px 45px -18px rgba(0,0,0,0.55)",
