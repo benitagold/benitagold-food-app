@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   if (!isOrderDayToday()) return NextResponse.json({ ok: true, skipped: "امروز روز سفارش نیست." });
 
   const targetPhone = process.env.MANAGER_SMS_PHONE?.replace(/\s+/g, "") ?? "";
-  if (!/^09\\d{9}$/.test(targetPhone)) {
+  if (!/^09\d{9}$/.test(targetPhone)) {
     return NextResponse.json({ ok: false, error: "شماره مدیر برای دریافت گزارش نهایی در تنظیمات سرور ثبت نشده یا نامعتبر است." }, { status: 503 });
   }
 
