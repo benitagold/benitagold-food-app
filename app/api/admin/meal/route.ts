@@ -27,8 +27,8 @@ function safeEqual(a: string, b: string) {
 
 function clientIp(req: NextRequest) {
   return req.headers.get("x-real-ip")?.trim()
-    ?? req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
-    ?? "unknown";
+    || req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
+    || "unknown";
 }
 
 function formatMealDate(dateKey: string) {
@@ -270,7 +270,7 @@ export async function POST(req: NextRequest) {
       `🍲 نام غذا: ${mealName}`,
       `📅 مربوط به: ${formatMealDate(targetDate)}`,
       "برای ویرایش غذا وارد پنل مدیر شوید:",
-      "https://benitagold-food-app.vercel.app/admin",
+      `${process.env.APP_BASE_URL?.replace(/\/$/, "") ?? "https://benitagold-food-app.vercel.app"}/admin`,
     ].join("\n");
 
     const sms = await sendSms({ to: managerPhone, message });
