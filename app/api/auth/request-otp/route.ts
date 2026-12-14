@@ -4,7 +4,7 @@ import { cancelEmployeeOtp, claimOtpRequestIp, getAuthMode, getEmployeeByPhone, 
 import { sendVerificationCode } from "@/lib/sms";
 export const runtime = "nodejs";
 function clientIp(req: NextRequest) {
-  return req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  return req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
 }
 export async function POST(req: NextRequest) {
   if (getAuthMode() !== "otp") return NextResponse.json({ ok: false, error: "ورود با کد پیامکی در این نصب فعال نیست." }, { status: 403 });

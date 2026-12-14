@@ -10,14 +10,14 @@ function safeEqual(a: string, b: string) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 function clientIp(req: NextRequest) {
-  return req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  return req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
 }
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
   try {
     if (await isManagerLoginBlocked(ip)) return NextResponse.json({ ok: false, error: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره تلاش کنید." }, { status: 429 });
-    const body = await req.json() as { password?: unknown; action?: unknown; name?: unknown; phone?: unknown; username?: unknown; employeePassword?: unknown; active?: unknown };
+    const body = await req.json() as { password?: unknown; action?: unknown; name?: unknown; phone?: unknown; username?: unknown; employeePassword?: unknown; active?: unknown; oldPhone?: unknown };
     const password = typeof body.password === "string" ? body.password : "";
     const expected = process.env.MANAGER_PASSWORD;
     if (!expected) return NextResponse.json({ ok: false, error: "رمز مدیر روی سرور پیکربندی نشده است." }, { status: 503 });

@@ -3,7 +3,7 @@ import { getAuthMode, getEmployeeByUsername, normalizeUsername, verifyEmployeePa
 import { attachEmployeeSession } from "@/lib/auth-session";
 export const runtime = "nodejs";
 function clientIp(req: NextRequest) {
-  return req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  return req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
 }
 export async function POST(req: NextRequest) {
   if (getAuthMode() !== "employee") return NextResponse.json({ ok: false, error: "ورود با حساب پرسنلی در این نصب فعال نیست." }, { status: 403 });

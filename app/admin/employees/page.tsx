@@ -111,8 +111,8 @@ export default function EmployeeAdminPage() {
               <input id="employee-username" value={username} onChange={(e) => setUsername(e.target.value)} className={inputClass} placeholder="مثلاً ali.rezaei" />
             </div>
             <div>
-              <label htmlFor="employee-password" className="mb-2 block text-sm font-semibold">رمز عبور (حداقل ۱۰ نویسه)</label>
-              <input id="employee-password" type="password" value={employeePassword} onChange={(e) => setEmployeePassword(e.target.value)} className={inputClass} placeholder="رمز مستقل کارمند" />
+              <label htmlFor="employee-password" className="mb-2 block text-sm font-semibold">رمز عبور جدید (اختیاری، حداقل ۱۰ نویسه)</label>
+              <input id="employee-password" type="password" value={employeePassword} onChange={(e) => setEmployeePassword(e.target.value)} className={inputClass} placeholder="برای حفظ رمز قبلی خالی بگذارید" />
             </div>
           </>}
         </div>
