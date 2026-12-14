@@ -52,10 +52,20 @@ async function runRedis(parts) {
 
   const cliArgs = [
     "-h", redisHost, "-p", redisPort,
-    "-a", redisPassword, "--no-auth-warning", "--json",
+    "--no-auth-warning", "--json",
     ...parts.map(String),
   ];
-  const { stdout } = await execFileAsync("redis-cli", cliArgs, { timeout: 12_000, maxBuffer: 4 * 1024 * 1024 });
+  let stdout;
+  try {
+    ({ stdout } = await execFileAsync("redis-cli", cliArgs, {
+      timeout: 12_000,
+      maxBuffer: 4 * 1024 * 1024,
+      env: { ...process.env, REDISCLI_AUTH: redisPassword },
+    }));
+  } catch {
+    // Never return execFile's raw error: it can include command arguments.
+    throw new Error("Redis command failed. Check Redis availability and credentials.");
+  }
   const output = stdout.trim();
   if (!output) return null;
   try { return JSON.parse(output); }
