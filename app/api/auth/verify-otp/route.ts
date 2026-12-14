@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: message }, { status: 401 });
     }
     const response = NextResponse.json({ ok: true, user: { name: employee.name, phone: employee.phone } });
-    return attachEmployeeSession(response, { name: employee.name, phone: employee.phone, username: null, sessionVersion: employee.sessionVersion });
+    return attachEmployeeSession(response, { name: employee.name, phone: employee.phone, username: null, sessionVersion: employee.sessionVersion ?? 1 });
   } catch (error) {
     console.error("OTP verification failed:", error);
     return NextResponse.json({ ok: false, error: "تأیید کد ورود موقتاً انجام نشد." }, { status: 503 });

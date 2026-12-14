@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ ok: false, error: "برای مشاهده سفارش ابتدا وارد شوید." }, { status: 401 });
   try {
     const employee = await getEmployeeByPhone(session.phone);
-    if (!employee || employee.sessionVersion !== session.sessionVersion) return NextResponse.json({ ok: false, error: "نشست شما معتبر نیست یا دسترسی حساب تغییر کرده است؛ دوباره وارد شوید." }, { status: 403 });
+    if (!employee || (employee.sessionVersion ?? 1) !== session.sessionVersion) return NextResponse.json({ ok: false, error: "نشست شما معتبر نیست یا دسترسی حساب تغییر کرده است؛ دوباره وارد شوید." }, { status: 403 });
     const dateKey = getOrderTargetDateKey();
     const record = await getIndividualOrderRecord(dateKey);
     const order = Object.values(record.orders).find((item) => item.phone === employee.phone);
