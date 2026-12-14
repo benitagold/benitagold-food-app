@@ -74,7 +74,10 @@ export default function AdminPage() {
               ? "bg-gold/15 text-ink"
               : "bg-closed/10 text-closed"
         }`}>{message.text}</p>}
-        <p className="mt-5 text-center text-xs text-ink/45">صفحه عمومی ثبت غذا: /</p>
+        <div className="mt-5 flex flex-col items-center gap-2 text-xs">
+          <a href="/admin/employees" className="text-gold underline underline-offset-4">مدیریت کارکنان و حساب‌های پرسنلی</a>
+          <a href="/" className="text-ink/45 underline underline-offset-4">صفحه عمومی سفارش غذا</a>
+        </div>
       </section>
     </main>
   );

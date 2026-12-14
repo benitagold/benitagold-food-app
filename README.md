@@ -20,7 +20,7 @@
 
 ### راه‌اندازی
 1. فایل `.env.example` را به `.env` کپی کنید.
-2. برای `REDIS_PASSWORD`، `REDIS_REST_TOKEN`، `CRON_SECRET` و `MANAGER_PASSWORD` مقادیر تصادفی، قوی و مجزا بسازید.
+2. برای `REDIS_PASSWORD`، `REDIS_REST_TOKEN`، `CRON_SECRET`، `SESSION_SECRET` و `MANAGER_PASSWORD` مقادیر تصادفی، قوی و مجزا بسازید؛ `AUTH_MODE` را روی دقیقاً یکی از `otp` یا `employee` بگذارید.
 3. `APP_BASE_URL`، `MANAGER_SMS_PHONE`، `IRANPAYAMAK_API_KEY` و `IRANPAYAMAK_LINE_NUMBER` را با اطلاعات محیط شرکت تکمیل کنید.
 4. از ریشه پروژه اجرا کنید:
 
@@ -65,8 +65,7 @@ deploy/verify-install.sh http://127.0.0.1:3000
 
 ## محدودیت‌های مهم نسخه فعلی
 
-- APIهای ورود با OTP و حساب پرسنلی و انتخاب یک حالت از طریق `AUTH_MODE` اضافه شده‌اند؛ تکمیل و آزمون رابط کاربری و سناریوهای end-to-end همچنان لازم است.
-- پنل مدیریت کارکنان در حال تکمیل است.
+- رابط ورود کارکنان، APIهای OTP و حساب پرسنلی، انتخاب یک حالت از طریق `AUTH_MODE` و صفحه مدیریت فهرست کارکنان اضافه شده‌اند؛ سناریوهای end-to-end و بررسی امنیتی هنوز لازم‌اند.
 - نصب Docker و زیرساخت Redis به‌صورت ایستا بررسی شده‌اند، اما Docker build و آزمون end-to-end روی سرور واقعی هنوز باید اجرا شوند.
 - SMS.ir و مهاجرت خودکار داده‌های Upstash هنوز آماده نیستند.
 
