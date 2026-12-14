@@ -73,7 +73,7 @@ export async function recordSubmission(location: Location, portions: PortionCoun
     redis.call('SET', KEYS[1], cjson.encode(r), 'EX', 259200)
     return {cjson.encode(r), (complete and not was) and '1' or '0'}
   `;
-  const result = await redis.eval<[string, string]>(script, [key], [location, JSON.stringify(portions), new Date().toISOString()]);
+  const result = (await redis.eval(script, [key], [location, JSON.stringify(portions), new Date().toISOString()])) as [string, string];
   return { record: normalizeRecord(JSON.parse(result[0])), justCompleted: result[1] === "1", dateKey };
 }
 export async function markSmsSent(dateKey: string): Promise<void> {
@@ -85,5 +85,5 @@ export async function markSmsSent(dateKey: string): Promise<void> {
     redis.call('SET', KEYS[1], cjson.encode(r), 'EX', 259200)
     return 1
   `;
-  await redis.eval<number>(script, [keyFor(dateKey)], []);
+  await redis.eval(script, [keyFor(dateKey)], []);
 }
