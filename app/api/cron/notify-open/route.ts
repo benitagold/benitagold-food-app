@@ -9,6 +9,9 @@ const RECIPIENTS = [
   { name: "آقای فقیهی", phone: "09132685421" },
 ];
 export async function GET(req: NextRequest) {
+  if (process.env.VERCEL_ENV !== "production") {
+    return NextResponse.json({ ok: true, skipped: "این پیامک فقط در Production اجرا می‌شود" });
+  }
   if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }

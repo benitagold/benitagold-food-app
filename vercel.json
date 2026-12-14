@@ -1,3 +1,4 @@
+
 {
   "crons": [
     {
@@ -12,5 +13,13 @@
       "path": "/api/cron/final-report",
       "schedule": "30 7 * * *"
     }
-  ]
+  ],
+  "schedules": {
+    "manager-meal-reminder": {
+      "schedule": "*/15 18-23 * * *",
+      "timezone": "Asia/Tehran",
+      "path": "/api/cron/manager-meal-reminder",
+      "jitter": 15
+    }
+  }
 }

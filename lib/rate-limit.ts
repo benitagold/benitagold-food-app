@@ -1,65 +1,68 @@
-/**
- * Minimal in-memory guard against duplicate/rapid-fire submissions
- * (e.g. a user double-clicking "ثبت نهایی" or refreshing right after submit).
- *
- * NOTE: this state lives in server memory, so it resets on redeploy and is
- * NOT shared across multiple server instances. That's an acceptable
- * trade-off for a small internal tool with two locations. If you scale this
- * to multiple server instances / serverless with concurrency, replace this
- * with a shared store (e.g. Redis, or a row in your database) keyed the
- * same way.
- */
+import { createHash } from "node:crypto";
+import { Redis } from "@upstash/redis";
 
-interface Entry {
-  lastSubmittedAt: number;
-  idempotencyKeys: Set<string>;
+const redis = new Redis({
+  url: process.env.KV_REST_API_URL!,
+  token: process.env.KV_REST_API_TOKEN!,
+});
+
+const SUBMISSION_COOLDOWN_SECONDS = 20;
+const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
+const MANAGER_FAILURE_WINDOW_SECONDS = 15 * 60;
+const MANAGER_MAX_FAILURES = 8;
+
+function safeKey(value: string): string {
+  return createHash("sha256").update(value).digest("hex").slice(0, 32);
 }
-
-const COOLDOWN_MS = 20_000; // minimum gap between two submissions from the same client
-const store = new Map<string, Entry>();
-
-// Periodically forget old entries so this Map doesn't grow forever.
-setInterval(() => {
-  const cutoff = Date.now() - 5 * 60_000;
-  for (const [key, entry] of store) {
-    if (entry.lastSubmittedAt < cutoff) store.delete(key);
-  }
-}, 5 * 60_000).unref?.();
 
 export interface GuardResult {
   allowed: boolean;
   reason?: string;
 }
 
-/**
- * @param clientKey  something that identifies the client — we use the IP.
- * @param idempotencyKey  a random id generated per form-submission by the client,
- *                        so an accidental double network-retry of the exact same
- *                        submission is rejected even within the cooldown window.
- */
-export function checkAndRegisterSubmission(
+/** Shared across Vercel instances; both replay and cooldown checks are atomic. */
+export async function checkAndRegisterSubmission(
   clientKey: string,
-  idempotencyKey: string
-): GuardResult {
-  const now = Date.now();
-  const entry = store.get(clientKey);
+  idempotencyKey: string,
+): Promise<GuardResult> {
+  const clientHash = safeKey(clientKey);
+  const requestHash = safeKey(idempotencyKey);
+  const script = `
+    if redis.call('EXISTS', KEYS[2]) == 1 then return 1 end
+    local cooldown = redis.call('SET', KEYS[1], '1', 'EX', ARGV[1], 'NX')
+    if not cooldown then return 2 end
+    redis.call('SET', KEYS[2], '1', 'EX', ARGV[2], 'NX')
+    return 0
+  `;
+  const result = Number(await redis.eval(
+    script,
+    [
+      `benitagold:submission-cooldown:${clientHash}`,
+      `benitagold:submission-idempotency:${clientHash}:${requestHash}`,
+    ],
+    [String(SUBMISSION_COOLDOWN_SECONDS), String(IDEMPOTENCY_TTL_SECONDS)],
+  ));
 
-  if (entry) {
-    if (entry.idempotencyKeys.has(idempotencyKey)) {
-      return { allowed: false, reason: "این سفارش قبلاً ثبت شده است." };
-    }
-    if (now - entry.lastSubmittedAt < COOLDOWN_MS) {
-      return {
-        allowed: false,
-        reason: "لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید.",
-      };
-    }
-  }
-
-  const nextEntry: Entry = entry ?? { lastSubmittedAt: 0, idempotencyKeys: new Set() };
-  nextEntry.lastSubmittedAt = now;
-  nextEntry.idempotencyKeys.add(idempotencyKey);
-  store.set(clientKey, nextEntry);
-
+  if (result === 1) return { allowed: false, reason: "این سفارش قبلاً ثبت شده است." };
+  if (result === 2) return { allowed: false, reason: "لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید." };
   return { allowed: true };
+}
+
+export async function isManagerLoginBlocked(clientKey: string): Promise<boolean> {
+  const count = Number(await redis.get<number>(`benitagold:manager-login:${safeKey(clientKey)}`) ?? 0);
+  return count >= MANAGER_MAX_FAILURES;
+}
+
+export async function registerManagerLoginFailure(clientKey: string): Promise<void> {
+  const key = `benitagold:manager-login:${safeKey(clientKey)}`;
+  const script = `
+    local count = redis.call('INCR', KEYS[1])
+    if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+    return count
+  `;
+  await redis.eval(script, [key], [String(MANAGER_FAILURE_WINDOW_SECONDS)]);
+}
+
+export async function clearManagerLoginFailures(clientKey: string): Promise<void> {
+  await redis.del(`benitagold:manager-login:${safeKey(clientKey)}`);
 }

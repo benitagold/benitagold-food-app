@@ -5,6 +5,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (process.env.VERCEL_ENV !== "production" && process.env.PREVIEW_REDIS_READY !== "true") {
+    return NextResponse.json(
+      { ok: false, error: "نسخه آزمایشی هنوز به پایگاه داده مستقل متصل نشده است." },
+      { status: 503 }
+    );
+  }
+
   const { record } = await getTodayRecord();
 
   // Deliberately expose only booleans, never the actual counts, since this
