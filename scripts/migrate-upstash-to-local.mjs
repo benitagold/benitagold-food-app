@@ -53,7 +53,7 @@ do {
     const result = await command(localUrl, localToken, setArgs);
     if (result === "OK") copied += 1;
     else skipped += 1;
-    if (copied % 100 === 0) console.log("Copied " + copied + " keys...");
+    if (copied > 0 && copied % 100 === 0) console.log("Copied " + copied + " keys...");
   }
 } while (cursor !== "0");
 

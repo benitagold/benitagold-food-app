@@ -25,6 +25,8 @@ jobs:
           sh -n deploy/verify-install.sh
           node --check deploy/redis-rest-bridge/server.mjs
           node --check scripts/migrate-upstash-to-local.mjs
+          node --check scripts/test-migration-mock.mjs
+          node scripts/test-migration-mock.mjs
 
       - name: Prepare isolated CI configuration
         run: cp .env.example .env
