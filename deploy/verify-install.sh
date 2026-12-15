@@ -43,6 +43,18 @@ echo "[4/5] Checking public application API..."
 curl --fail --silent --show-error "${BASE_URL}/api/meal" >/dev/null
 curl --fail --silent --show-error "${BASE_URL}/api/status" >/dev/null
 curl --fail --silent --show-error "${BASE_URL}/api/auth/config" >/dev/null
+docker compose exec -T app node --input-type=module -e '
+const response = await fetch("http://127.0.0.1:3000/api/admin/orders", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ password: process.env.MANAGER_PASSWORD }),
+});
+const payload = await response.json();
+if (!response.ok || payload.ok !== true || !Array.isArray(payload.history)) {
+  throw new Error(payload.error || "Manager order-history API check failed");
+}
+console.log("Manager order-history API and Redis SCAN: OK");
+'
 echo "Application API and employee login mode: OK"
 
 echo "[5/5] Checking scheduler container..."
