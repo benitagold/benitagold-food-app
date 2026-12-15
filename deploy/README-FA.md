@@ -1,6 +1,6 @@
 # راهنمای استقرار مستقل بنیتاگلد
 
-این بسته برای نصب روی سرور شرکت طراحی می‌شود و در حالت Docker از Redis محلی با ذخیره‌سازی پایدار استفاده می‌کند؛ برای اجرای این نسخه نیازی به حساب Upstash یا میزبانی Vercel نیست.
+این بسته برای نصب روی سرور شرکت طراحی شده و در حالت Docker از Redis محلی با ذخیره‌سازی پایدار استفاده می‌کند؛ برای اجرای این نسخه نیازی به حساب Upstash یا میزبانی Vercel نیست.
 
 ## اجزای سرویس
 - `app`: برنامه Next.js
@@ -16,7 +16,7 @@
 ## نصب
 1. سورس پروژه را روی سرور قرار دهید.
 2. از `.env.example` یک فایل `.env` بسازید.
-3. برای `REDIS_PASSWORD`، `REDIS_REST_TOKEN`، `CRON_SECRET` و رمز مدیر، مقادیر تصادفی و قوی و جداگانه قرار دهید. برای ساخت رشته‌های امن می‌توانید از `openssl rand -hex 32` استفاده کنید؛ برای هر متغیر یک مقدار جداگانه بسازید.
+3. برای `REDIS_PASSWORD`، `REDIS_REST_TOKEN`، `CRON_SECRET`، `SESSION_SECRET` و رمز مدیر، مقادیر تصادفی و قوی و جداگانه قرار دهید. برای ساخت رشته‌های امن می‌توانید از `openssl rand -hex 32` استفاده کنید؛ برای هر متغیر یک مقدار جداگانه بسازید.
 4. کلید API و خط ارسال IranPayamak را وارد کنید. هیچ‌کدام از مقادیر واقعی را در Git یا ZIP عمومی قرار ندهید.
 5. اجرا کنید:
 
@@ -45,9 +45,55 @@ docker compose exec -T redis sh -lc 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -
 docker compose cp redis:/data/backup.rdb ./backup/redis-backup.rdb
 ```
 
-پوشه `backup` را قبل از اجرای دستور ایجاد کنید و فایل پشتیبان را خارج از سرور اصلی نیز نگهداری کنید. بازیابی نسخه پشتیبان باید ابتدا روی محیط آزمایشی تمرین شود.
+قبل از تهیه نسخه پشتیبان، مطمئن شوید سرویس‌ها سالم‌اند و فضای دیسک کافی وجود دارد. پوشه `backup` را خارج از سرور اصلی نیز نگهداری کنید. فایل RDB را محرمانه تلقی کنید؛ ممکن است شامل اطلاعات کارکنان و سفارش‌ها باشد.
 
-**مهاجرت داده‌های موجود از Upstash به Redis محلی هنوز در این نسخه خودکار نشده است.** این بسته برای نصب تازه آماده‌سازی می‌شود؛ اگر سوابق قبلی باید منتقل شوند، پیش از راه‌اندازی عملیاتی باید فرایند export/import و تطبیق تعداد کلیدها انجام شود.
+### آزمون بازیابی بدون دست‌زدن به اطلاعات اصلی
+برای تمرین Restore، ابتدا از محیط آزمایشی استفاده کنید. اسکریپت زیر یک snapshot از Redis جاری می‌گیرد و آن را در یک کانتینر Redis کاملاً جداگانه بازیابی و مقدار آزمایشی را کنترل می‌کند؛ volume اصلی تغییر نمی‌کند:
+
+```bash
+chmod +x deploy/test-restore.sh
+deploy/test-restore.sh
+```
+
+این آزمون باید در CI نیز اجرا شود. موفقیت آن فقط مسیر snapshot و بازیابی RDB را در Redis آزمایشی تأیید می‌کند، نه صحت تک‌تک جریان‌های برنامه.
+
+### بازیابی نسخه پشتیبان روی سرور (عملیات قطعی)
+**این کار Redis را متوقف و داده فعلی volume را با نسخه پشتیبان جایگزین می‌کند.** قبل از شروع، از volume فعلی و فایل پشتیبان یک کپی جداگانه داشته باشید و پنجره نگهداری اعلام کنید. مسیر پشتیبان باید روی سرور و در پوشه `backup` باشد.
+
+1. از فایل پشتیبان و سلامت آن مطمئن شوید:
+
+```bash
+test -s ./backup/redis-backup.rdb && echo "Backup file exists"
+```
+
+2. نام volume متصل به Redis را ثبت کنید، سپس کل پشته را متوقف کنید:
+
+```bash
+REDIS_CID="$(docker compose ps -q redis)"
+REDIS_VOLUME="$(docker inspect "$REDIS_CID" --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}')"
+test -n "$REDIS_VOLUME" && echo "Redis volume: $REDIS_VOLUME"
+docker compose down
+```
+
+3. فقط پس از تأیید نام volume، از volume فعلی یک کپی اضطراری بگیرید و RDB را جایگزین کنید:
+
+```bash
+docker run --rm -v "$REDIS_VOLUME:/data" -v "$PWD/backup:/backup:ro" alpine sh -ec 'tar -czf /tmp/current-redis-volume.tgz -C /data .; cp /tmp/current-redis-volume.tgz /backup/current-redis-volume-before-restore.tgz; rm -rf /data/appendonlydir; cp /backup/redis-backup.rdb /data/dump.rdb; chmod 644 /data/dump.rdb'
+```
+
+4. سرویس‌ها را دوباره اجرا و وضعیت را بررسی کنید:
+
+```bash
+docker compose up -d
+docker compose ps
+docker compose logs --tail=100 redis app
+deploy/verify-install.sh http://127.0.0.1:3000
+```
+
+اگر Redis سالم بالا نیامد، سرویس را متوقف کنید و volume را از کپی اضطراری بازگردانید. هیچ‌گاه برای بازیابی، `docker compose down -v` اجرا نکنید؛ این دستور volume داده‌ها را حذف می‌کند.
+
+## مهاجرت داده‌های موجود از Upstash
+مهاجرت داده‌های قبلی باید جداگانه و پیش از راه‌اندازی عملیاتی انجام شود. پس از import، تعداد کلیدها و نمونه داده‌های حیاتی را تطبیق دهید؛ صرف موفقیت اجرای کانتینر به معنی مهاجرت کامل نیست.
 
 ## زمان‌بندی مستقل از Vercel
 سرویس cron در Docker هر دقیقه اجرا می‌شود، اما فقط دو وظیفه مربوط به جریان سفارش شخصی را فراخوانی می‌کند:

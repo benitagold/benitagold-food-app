@@ -24,6 +24,7 @@ jobs:
         run: |
           sh -n deploy/cron-loop.sh
           sh -n deploy/verify-install.sh
+          sh -n deploy/test-restore.sh
           node --check deploy/redis-rest-bridge/server.mjs
           node --check scripts/migrate-upstash-to-local.mjs
           node --check scripts/test-migration-mock.mjs
@@ -47,6 +48,9 @@ jobs:
           . ./.env
           set +a
           node scripts/test-auth-smoke.mjs
+
+      - name: Test Redis backup and isolated restore
+        run: deploy/test-restore.sh
 
       - name: Collect service logs
         if: always()
