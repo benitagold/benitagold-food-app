@@ -1,11 +1,26 @@
 "use client";
 import { useRef, useState } from "react";
 
+type HistoryRow = {
+  dateKey: string;
+  mealName: string | null;
+  archived: boolean;
+  total: number;
+  full: number;
+  half: number;
+  none: number;
+  equivalentPortions: number;
+  orders: Array<{ name: string; phone: string; choice: "full" | "half" | "none"; updatedAt: string }>;
+};
+
 export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [mealName, setMealName] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "warning" | "error"; text: string } | null>(null);
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const requestIdRef = useRef<string | null>(null);
   async function save() {
     if (!password || !mealName.trim() || busy) return;
@@ -45,6 +60,26 @@ export default function AdminPage() {
       setMessage({ tone: "error", text: "ارتباط با سرور برقرار نشد. وضعیت ذخیره را بررسی کنید." });
     } finally { setBusy(false); }
   }
+  async function loadHistory() {
+    if (!password || historyBusy) return;
+    setHistoryBusy(true);
+    setHistoryError("");
+    try {
+      const response = await fetch("/api/admin/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error ?? "دریافت سوابق ناموفق بود.");
+      setHistory(data.history ?? []);
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "سوابق سفارش‌ها دریافت نشد.");
+    } finally {
+      setHistoryBusy(false);
+    }
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-5 py-12">
       <section className="rounded-3xl bg-paper p-6 text-ink shadow-ticket sm:p-8">
@@ -78,6 +113,61 @@ export default function AdminPage() {
           <a href="/admin/employees" className="text-gold underline underline-offset-4">مدیریت کارکنان و حساب‌های پرسنلی</a>
           <a href="/" className="text-ink/45 underline underline-offset-4">صفحه عمومی سفارش غذا</a>
         </div>
+      </section>
+
+      <section className="w-full rounded-3xl bg-paper p-6 text-ink shadow-ticket sm:p-8">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="mb-1 text-sm font-bold text-gold">ORDER HISTORY</p>
+            <h2 className="text-xl font-extrabold">گزارش و سوابق سفارش کارکنان</h2>
+            <p className="mt-1 text-xs text-ink/55">۳۰ روز دارای سابقه سفارش، همراه با جزئیات انتخاب هر کارمند</p>
+          </div>
+          <button onClick={() => void loadHistory()} disabled={!password || historyBusy}
+            className="rounded-xl bg-gold px-4 py-3 text-sm font-bold disabled:opacity-50">
+            {historyBusy ? "در حال دریافت..." : "دریافت گزارش‌ها"}
+          </button>
+        </div>
+        {historyError && <p role="alert" className="mb-4 rounded-xl bg-closed/10 p-3 text-sm text-closed">{historyError}</p>}
+        {history.length === 0 && !historyBusy ? (
+          <p className="rounded-xl bg-white p-4 text-sm text-ink/55">برای نمایش سوابق، رمز مدیر را وارد و روی «دریافت گزارش‌ها» کلیک کنید.</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {history.map((row) => (
+              <article key={row.dateKey} className="rounded-2xl border border-ink/10 bg-white p-4">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-extrabold">{row.dateKey}</h3>
+                    <p className="mt-1 text-sm text-ink/65">{row.mealName ?? "نام غذا در سابقه موجود نیست"}</p>
+                  </div>
+                  <span className="rounded-full bg-ink/5 px-3 py-1 text-xs">{row.archived ? "نهایی و بایگانی‌شده" : "در حال ثبت سفارش"}</span>
+                </div>
+                <div className="mb-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                  <div className="rounded-lg bg-paper p-2"><span className="block text-xs text-ink/55">کل افراد</span><strong>{row.total}</strong></div>
+                  <div className="rounded-lg bg-paper p-2"><span className="block text-xs text-ink/55">پرس کامل</span><strong>{row.full}</strong></div>
+                  <div className="rounded-lg bg-paper p-2"><span className="block text-xs text-ink/55">نصف پرس</span><strong>{row.half}</strong></div>
+                  <div className="rounded-lg bg-paper p-2"><span className="block text-xs text-ink/55">بدون غذا</span><strong>{row.none}</strong></div>
+                </div>
+                <p className="mb-3 text-xs text-ink/55">معادل پرس کامل: {row.equivalentPortions.toLocaleString("fa-IR")}</p>
+                {row.orders.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[420px] text-right text-sm">
+                      <thead><tr className="border-b border-ink/10 text-xs text-ink/55"><th className="py-2">کارمند</th><th className="py-2">شماره</th><th className="py-2">انتخاب</th></tr></thead>
+                      <tbody>
+                        {row.orders.map((order, index) => (
+                          <tr key={order.phone + index} className="border-b border-ink/5 last:border-0">
+                            <td className="py-2">{order.name}</td>
+                            <td className="py-2" dir="ltr">{order.phone}</td>
+                            <td className="py-2">{order.choice === "full" ? "پرس کامل" : order.choice === "half" ? "نصف پرس" : "بدون غذا"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="text-xs text-ink/50">سفارشی برای این روز ثبت نشده است.</p>}
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   );
