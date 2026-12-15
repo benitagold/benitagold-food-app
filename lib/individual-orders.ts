@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Redis } from "./redis";
+import { Redis } from "./redis.ts";
 
 const redis = new Redis({
   url: process.env.REDIS_REST_URL ?? process.env.KV_REST_API_URL!,
