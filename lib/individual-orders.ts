@@ -70,7 +70,7 @@ export async function getIndividualOrderHistory(limit = 30): Promise<IndividualO
       const [nextCursor, keys] = await redis.scan(cursor, pattern, 200);
       for (const key of keys) {
         const dateKey = key.slice(key.lastIndexOf(":") + 1);
-        if (/^\\d{4}-\\d{2}-\\d{2}$/.test(dateKey)) dateKeys.add(dateKey);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) dateKeys.add(dateKey);
       }
       cursor = nextCursor;
     } while (cursor !== "0");
