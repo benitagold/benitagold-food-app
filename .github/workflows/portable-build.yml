@@ -28,6 +28,9 @@ jobs:
       - name: Test Preview Redis keyspace isolation
         run: node --experimental-strip-types scripts/test-redis-prefix.mjs
 
+      - name: Test individual order create and update transitions (no SMS)
+        run: node --experimental-strip-types scripts/test-individual-order-transitions.mjs
+
       - name: Test SMS mock mode (no network calls)
         run: node --experimental-strip-types scripts/test-sms-mock.mjs
 
