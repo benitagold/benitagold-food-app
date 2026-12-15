@@ -172,7 +172,12 @@ export default function Page() {
       } else {
         setCurrentChoice(choice);
         const choiceText = choice === "full" ? "یک پرس کامل" : choice === "half" ? "نصف پرس" : "غذا نمی‌خواهم";
-        setFeedback({ ok: true, text: `انتخاب شما ثبت شد: ${choiceText}. تا ساعت ۹ صبح می‌توانید آن را تغییر دهید.` });
+        const confirmationText = data.unchanged
+          ? `انتخاب شما از قبل ثبت شده بود: ${choiceText}.`
+          : data.smsSent
+            ? `انتخاب شما ثبت شد: ${choiceText}. پیامک تأیید تغییر برای مدیر ارسال شد. تا ساعت ۹ صبح می‌توانید آن را تغییر دهید.`
+            : `انتخاب شما ثبت شد: ${choiceText}. توجه: ${data.warning ?? "ارسال پیامک تأیید به مدیر انجام نشد."}`;
+        setFeedback({ ok: true, text: confirmationText });
         await refresh();
       }
     } catch {
