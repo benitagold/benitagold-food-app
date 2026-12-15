@@ -59,6 +59,15 @@ export class Redis {
     return this.command(["EVAL", script, keys.length, ...keys, ...args]);
   }
 
+  scan(cursor: string, match: string, count = 100): Promise<[string, string[]]> {
+    return this.command<unknown>(["SCAN", cursor, "MATCH", match, "COUNT", count]).then((value) => {
+      if (!Array.isArray(value) || value.length < 2 || !Array.isArray(value[1])) {
+        throw new Error("Redis SCAN returned an invalid response.");
+      }
+      return [String(value[0]), value[1].map(String)];
+    });
+  }
+
   del(...keys: string[]): Promise<number> {
     return this.command<number>(["DEL", ...keys]);
   }
