@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     if (!employee || (employee.sessionVersion ?? 1) !== session.sessionVersion) return NextResponse.json({ ok: false, error: "نشست شما معتبر نیست یا دسترسی حساب تغییر کرده است؛ دوباره وارد شوید." }, { status: 403 });
     const dateKey = getOrderTargetDateKey();
     const record = await getIndividualOrderRecord(dateKey);
-    const order = Object.values(record.orders).find((item) => item.phone === employee.phone);
+    const order = record.orders[employee.id] ?? Object.values(record.orders).find((item) => item.phone === employee.phone);
     return NextResponse.json({ ok: true, dateKey, choice: order?.choice ?? null, updatedAt: order?.updatedAt ?? null });
   } catch (error) {
     console.error("Could not read employee order:", error);
