@@ -15,13 +15,13 @@ globalThis.fetch = async (url, init) => {
 process.env.SMS_PROVIDER = "iranpayamak";
 process.env.IRANPAYAMAK_API_KEY = "ci-only-fake-api-key";
 process.env.IRANPAYAMAK_LINE_NUMBER = "300000000";
-process.env.SMS_TEST_ALLOWED_TO = "09134728044";
+process.env.SMS_TEST_ALLOWED_TO = "09000000000";
 process.env.VERCEL_ENV = "preview";
 process.env.SMS_MODE = "mock";
 process.env.SMS_LIVE_TEST_ENABLED = "false";
 
 const deniedWhenDisabled = await sendPreviewTestSms({
-  to: "09134728044",
+  to: "09000000000",
   message: "CI should not send",
 });
 assert.equal(deniedWhenDisabled.ok, false);
@@ -35,12 +35,12 @@ const deniedWrongRecipient = await sendPreviewTestSms({
 assert.equal(deniedWrongRecipient.ok, false);
 assert.equal(networkRequests, 0);
 
-const blockedOtp = await sendVerificationCode("09134728044", "123456");
+const blockedOtp = await sendVerificationCode("09000000000", "123456");
 assert.equal(blockedOtp.ok, false);
 assert.equal(networkRequests, 0);
 
 const normalMock = await sendSms({
-  to: "09134728044",
+  to: "09000000000",
   message: "normal preview path stays mock",
 });
 assert.equal(normalMock.ok, true);
@@ -48,18 +48,18 @@ assert.equal(normalMock.simulated, true);
 assert.equal(networkRequests, 0);
 
 const allowed = await sendPreviewTestSms({
-  to: "09134728044",
+  to: "09000000000",
   message: "explicit live test route",
 });
 assert.equal(allowed.ok, true);
 assert.equal(allowed.statusCode, 200);
 assert.equal(networkRequests, 1);
 assert.equal(lastRequest.url, "https://api.iranpayamak.com/ws/v1/sms/simple");
-assert.deepEqual(JSON.parse(lastRequest.init.body).recipients, ["09134728044"]);
+assert.deepEqual(JSON.parse(lastRequest.init.body).recipients, ["09000000000"]);
 
 process.env.VERCEL_ENV = "production";
 const deniedInProduction = await sendPreviewTestSms({
-  to: "09134728044",
+  to: "09000000000",
   message: "production must deny preview test path",
 });
 assert.equal(deniedInProduction.ok, false);
