@@ -11,6 +11,7 @@ export type OrderChoice = "full" | "half" | "none";
 export interface IndividualOrder {
   name: string;
   phone: string;
+  employeeId?: string;
   choice: OrderChoice;
   updatedAt: string;
 }
@@ -45,7 +46,7 @@ function normalizeRecord(value: unknown, dateKey: string): IndividualOrderRecord
     const o = raw as Record<string, unknown>;
     if (typeof o.name === "string" && typeof o.phone === "string" &&
         (o.choice === "full" || o.choice === "half" || o.choice === "none")) {
-      orders[key] = { name: o.name, phone: o.phone, choice: o.choice, updatedAt: typeof o.updatedAt === "string" ? o.updatedAt : "" };
+      orders[key] = { name: o.name, phone: o.phone, employeeId: typeof o.employeeId === "string" ? o.employeeId : undefined, choice: o.choice, updatedAt: typeof o.updatedAt === "string" ? o.updatedAt : "" };
     }
   }
   return {
@@ -64,7 +65,7 @@ export async function saveIndividualOrder(
   dateKey: string,
   order: Omit<IndividualOrder, "updatedAt">,
 ): Promise<"saved" | "unchanged" | "locked"> {
-  const hash = phoneKey(order.phone);
+  const hash = order.employeeId || phoneKey(order.phone);
   const updatedAt = new Date().toISOString();
   const script = `
     if redis.call('EXISTS', KEYS[2]) == 1 then return 'locked' end
