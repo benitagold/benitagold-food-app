@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - feature/portable-platform-auth-modes
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 concurrency:
