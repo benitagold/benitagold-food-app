@@ -94,7 +94,10 @@ export async function GET(req: NextRequest) {
       ].join("\n"),
     });
     steps.smsMockSucceeded = sms.ok && sms.simulated === true;
-    steps.providerNotContacted = sms.raw?.providerContacted === false;
+    const smsRaw = sms.raw && typeof sms.raw === "object"
+      ? sms.raw as { providerContacted?: unknown }
+      : {};
+    steps.providerNotContacted = smsRaw.providerContacted === false;
     if (!steps.smsMockSucceeded || !steps.providerNotContacted) {
       throw new Error("SMS mock did not confirm a provider-free simulation.");
     }
