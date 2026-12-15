@@ -1,5 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { Redis } from "@/lib/redis";
 import { getMealPlan, saveMealPlan } from "@/lib/day-record";
 import { getIndividualOrderRecord, saveIndividualOrder } from "@/lib/individual-orders";
@@ -13,13 +12,7 @@ const CLAIM_KEY = "benitagold:preview-e2e-smoke:claimed";
 const MEAL_KEY = `benitagold:meal-plan:${TEST_DATE_KEY}`;
 const ORDERS_KEY = `benitagold:individual-orders:${TEST_DATE_KEY}`;
 
-function safeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
-
-export async function GET(req: NextRequest) {
+export async function GET() {
   if (
     process.env.VERCEL_ENV !== "preview" ||
     process.env.PREVIEW_SMOKE_TEST_ENABLED !== "true"
@@ -29,12 +22,6 @@ export async function GET(req: NextRequest) {
 
   if (process.env.REDIS_KEY_PREFIX !== "preview:" || process.env.SMS_MODE !== "mock") {
     return NextResponse.json({ ok: false, error: "Preview isolation or SMS mock configuration is not valid." }, { status: 503 });
-  }
-
-  const expectedToken = process.env.PREVIEW_SMOKE_TEST_TOKEN ?? "";
-  const suppliedToken = req.nextUrl.searchParams.get("token") ?? "";
-  if (!expectedToken || !safeEqual(suppliedToken, expectedToken)) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
 
   let redis: Redis;
@@ -110,7 +97,7 @@ export async function GET(req: NextRequest) {
     errorMessage = error instanceof Error ? error.message : "Preview smoke test failed.";
   } finally {
     try {
-      await redis.del(MEAL_KEY, ORDERS_KEY, CLAIM_KEY);
+      await redis.del(MEAL_KEY, ORDERS_KEY);
       steps.syntheticDataCleaned = true;
     } catch (error) {
       status = 503;
