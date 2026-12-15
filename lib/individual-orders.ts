@@ -63,7 +63,7 @@ export async function getIndividualOrderRecord(dateKey: string): Promise<Individ
 export async function saveIndividualOrder(
   dateKey: string,
   order: Omit<IndividualOrder, "updatedAt">,
-): Promise<"saved" | "locked"> {
+): Promise<"saved" | "unchanged" | "locked"> {
   const hash = phoneKey(order.phone);
   const updatedAt = new Date().toISOString();
   const script = `
@@ -78,7 +78,10 @@ export async function saveIndividualOrder(
     end
     if r.archived == true or r.smsSent == true or r.smsClaimed == true then return 'locked' end
     r.orders = r.orders or {}
-    r.orders[ARGV[1]] = cjson.decode(ARGV[3])
+    local previous = r.orders[ARGV[1]]
+    local incoming = cjson.decode(ARGV[3])
+    if previous and previous.choice == incoming.choice then return 'unchanged' end
+    r.orders[ARGV[1]] = incoming
     redis.call('SET', KEYS[1], cjson.encode(r), 'EX', ARGV[4])
     return 'saved'
   `;
@@ -87,7 +90,7 @@ export async function saveIndividualOrder(
     [activeKey(dateKey), archiveKey(dateKey)],
     [hash, dateKey, JSON.stringify({ ...order, updatedAt }), String(ACTIVE_TTL_SECONDS)],
   );
-  return result === "saved" ? "saved" : "locked";
+  return result === "saved" || result === "unchanged" ? result : "locked";
 }
 export async function claimIndividualOrderReport(dateKey: string): Promise<boolean> {
   const script = `
