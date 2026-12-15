@@ -19,6 +19,15 @@ export function getTehranClock(date: Date = new Date()): TehranClock {
   let hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
   const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
   if (hour === 24) hour = 0;
+
+  // Temporary test clock is intentionally available only on Vercel Preview.
+  // The exact fixed value opens the manager and order windows for a controlled
+  // end-to-end UI test; Production always uses the real Tehran clock.
+  if (process.env.VERCEL_ENV === "preview" && process.env.PREVIEW_TEST_CLOCK === "19:00") {
+    hour = 19;
+    minute = 0;
+  }
+
   const weekdayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   const weekday = weekdayMap[weekdayShort] ?? 0;
   return { weekday, hour, minute, weekdayLabel: WEEKDAY_LABELS_FA[weekday], isoLikeString: date.toISOString() };
