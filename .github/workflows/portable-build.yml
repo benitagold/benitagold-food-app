@@ -1,13 +1,14 @@
 name: Portable install validation
 
 on:
-  push:
-    branches:
-      - feature/portable-platform-auth-modes
   pull_request:
     branches:
       - main
   workflow_dispatch:
+
+concurrency:
+  group: portable-install-validation-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
