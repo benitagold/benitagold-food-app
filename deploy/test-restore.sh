@@ -22,11 +22,13 @@ docker compose exec -T redis sh -lc "REDISCLI_AUTH=\"\$REDIS_PASSWORD\" redis-cl
 docker compose cp "redis:$BACKUP_IN_CONTAINER" "$TMP_DIR/redis-backup.rdb"
 test -s "$TMP_DIR/redis-backup.rdb"
 
-echo "[3/4] Restoring the snapshot into a clean disposable Redis container..."
-docker run -d --name "$RESTORE_CONTAINER" redis:7.4-alpine >/dev/null
+echo "[3/4] Preparing a clean Redis container and restoring before its first start..."
+# Create (but do not start) the container first. Starting an empty Redis and
+# restarting it after copying the RDB can save an empty database on shutdown,
+# overwriting the snapshot before Redis gets a chance to load it.
+docker create --name "$RESTORE_CONTAINER" redis:7.4-alpine redis-server --appendonly no --dir /data --dbfilename dump.rdb >/dev/null
 docker cp "$TMP_DIR/redis-backup.rdb" "$RESTORE_CONTAINER:/data/dump.rdb"
-docker exec "$RESTORE_CONTAINER" chmod 644 /data/dump.rdb
-docker restart "$RESTORE_CONTAINER" >/dev/null
+docker start "$RESTORE_CONTAINER" >/dev/null
 
 ready=0
 for _ in $(seq 1 30); do
@@ -36,9 +38,17 @@ for _ in $(seq 1 30); do
   fi
   sleep 1
 done
-[ "$ready" -eq 1 ] || { echo "Restored Redis did not become ready." >&2; exit 1; }
+if [ "$ready" -ne 1 ]; then
+  echo "Restored Redis did not become ready. Container log:" >&2
+  docker logs "$RESTORE_CONTAINER" >&2 || true
+  exit 1
+fi
 
 echo "[4/4] Verifying restored data..."
 restored="$(docker exec "$RESTORE_CONTAINER" redis-cli --raw GET "$SOURCE_KEY")"
-[ "$restored" = "$SOURCE_VALUE" ] || { echo "Restored value mismatch." >&2; exit 1; }
+if [ "$restored" != "$SOURCE_VALUE" ]; then
+  echo "Restored value mismatch. Redis startup log:" >&2
+  docker logs "$RESTORE_CONTAINER" >&2 || true
+  exit 1
+fi
 echo "Backup snapshot and isolated restore: OK"
