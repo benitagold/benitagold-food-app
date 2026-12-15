@@ -52,6 +52,19 @@ jobs:
       - name: Test Redis backup and isolated restore
         run: deploy/test-restore.sh
 
+      - name: Package verified source archive
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix=benitagold-food-app/ HEAD -o dist/benitagold-food-app-portable.zip
+
+      - name: Upload portable source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: benitagold-food-app-portable
+          path: dist/benitagold-food-app-portable.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Collect service logs
         if: always()
         run: docker compose logs --no-color --tail=100 app redis-api cron
