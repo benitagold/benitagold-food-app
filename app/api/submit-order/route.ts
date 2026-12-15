@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOrderWindowStatus, getOrderTargetDateKey } from "@/lib/time-window";
+import { getOrderWindowStatus, getOrderTargetDateKey, formatTehranTimestamp } from "@/lib/time-window";
 import { getMealPlan } from "@/lib/day-record";
 import { saveIndividualOrder, type OrderChoice } from "@/lib/individual-orders";
 import { getEmployeeSession } from "@/lib/auth-session";
 import { getEmployeeByPhone } from "@/lib/employee-auth";
+import { sendSms } from "@/lib/sms";
 
 export const runtime = "nodejs";
 
@@ -51,7 +52,40 @@ export async function POST(req: NextRequest) {
     if (result === "locked") {
       return NextResponse.json({ ok: false, error: "مهلت ثبت سفارش تمام شده یا گزارش نهایی در حال ارسال است." }, { status: 409 });
     }
-    return NextResponse.json({ ok: true, saved: true, dateKey, choice });
+    if (result === "unchanged") {
+      return NextResponse.json({ ok: true, saved: true, unchanged: true, smsSent: false, dateKey, choice });
+    }
+
+    const managerPhone = process.env.MANAGER_SMS_PHONE?.replace(/\\s+/g, "") ?? "";
+    if (!/^09\\d{9}$/.test(managerPhone)) {
+      console.error("Employee order saved but MANAGER_SMS_PHONE is missing or invalid.");
+      return NextResponse.json({
+        ok: true, saved: true, smsSent: false, dateKey, choice,
+        warning: "سفارش ذخیره شد، اما شماره مدیر برای پیامک تأیید در تنظیمات سرور معتبر نیست.",
+      });
+    }
+
+    const choiceLabel = choice === "full" ? "یک پرس کامل" : choice === "half" ? "نصف پرس" : "بدون غذا";
+    const message = [
+      "🔔 تغییر سفارش غذای کارکنان بنیتاگلد",
+      `👤 کارمند: ${employee.name}`,
+      `📱 شماره: ${employee.phone}`,
+      `🍲 غذا: ${meal.name}`,
+      `🥘 انتخاب جدید: ${choiceLabel}`,
+      `📅 تاریخ سفارش: ${dateKey}`,
+      `⏰ زمان تغییر: ${formatTehranTimestamp()}`,
+    ].join("\\n");
+
+    const sms = await sendSms({ to: managerPhone, message });
+    if (!sms.ok) {
+      console.error("Employee order saved but manager confirmation SMS failed:", sms.error);
+      return NextResponse.json({
+        ok: true, saved: true, smsSent: false, dateKey, choice,
+        warning: "سفارش ذخیره شد، اما پیامک تأیید به مدیر ارسال نشد. تنظیمات یا اعتبار درگاه پیامک را بررسی کنید.",
+      });
+    }
+
+    return NextResponse.json({ ok: true, saved: true, smsSent: true, dateKey, choice });
   } catch (error) {
     console.error("Individual meal order could not be saved:", error);
     return NextResponse.json({ ok: false, error: "ذخیره سفارش موقتاً انجام نشد؛ دوباره تلاش کنید." }, { status: 503 });
