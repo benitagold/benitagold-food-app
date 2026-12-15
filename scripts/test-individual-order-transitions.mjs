@@ -11,14 +11,24 @@ const records = new Map();
 let evalCalls = 0;
 globalThis.fetch = async (_url, init) => {
   const parts = JSON.parse(String(init?.body));
-  assert.equal(parts[0], "EVAL", "order persistence must use the atomic Redis Lua script");
+  const command = String(parts[0]).toUpperCase();
+
+  if (command === "GET") {
+    const value = records.get(parts[1]) ?? null;
+    return new Response(JSON.stringify({ result: value }), { status: 200 });
+  }
+
+  assert.equal(command, "EVAL", "order writes must use the atomic Redis Lua script");
   evalCalls += 1;
 
+  const numberOfKeys = Number(parts[2]);
+  assert.equal(numberOfKeys, 2, "save operation should use active and archive keys");
   const key = parts[3];
   const archiveKey = parts[4];
   const employeeKey = parts[5];
   const dateKey = parts[6];
   const incoming = JSON.parse(parts[7]);
+
   assert.match(key, /^preview:benitagold:individual-orders:/);
   assert.match(archiveKey, /^preview:benitagold:individual-orders-archive:/);
 
@@ -26,13 +36,18 @@ globalThis.fetch = async (_url, init) => {
     return new Response(JSON.stringify({ result: "locked" }), { status: 200 });
   }
 
-  const record = records.get(key) ?? {
-    dateKey,
-    orders: {},
-    smsSent: false,
-    smsClaimed: false,
-    archived: false,
-  };
+  const record = records.has(key)
+    ? JSON.parse(records.get(key))
+    : {
+        dateKey,
+        orders: {},
+        smsSent: false,
+        smsClaimed: false,
+        smsClaimedAt: null,
+        archived: false,
+        archivedAt: null,
+      };
+
   if (record.archived || record.smsSent || record.smsClaimed) {
     return new Response(JSON.stringify({ result: "locked" }), { status: 200 });
   }
@@ -43,7 +58,7 @@ globalThis.fetch = async (_url, init) => {
   }
 
   record.orders[employeeKey] = incoming;
-  records.set(key, record);
+  records.set(key, JSON.stringify(record));
   return new Response(JSON.stringify({ result: "saved" }), { status: 200 });
 };
 
@@ -56,8 +71,7 @@ const employee = {
 };
 const employeeKey = employee.employeeId || createHash("sha256").update(employee.phone).digest("hex");
 
-// The route sends a manager notification only when saveIndividualOrder returns
-// "saved". Count that contract here without invoking any SMS provider.
+// Count the notification contract without invoking any SMS provider.
 const notifications = [];
 async function submit(choice) {
   const result = await saveIndividualOrder(dateKey, { ...employee, choice });
