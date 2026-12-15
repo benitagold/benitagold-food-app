@@ -1,7 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { Redis } from "@/lib/redis";
-import { getEmployeeByUsername } from "@/lib/employee-auth";
 import { getMealPlan, saveMealPlan } from "@/lib/day-record";
 import { getIndividualOrderRecord, saveIndividualOrder } from "@/lib/individual-orders";
 import { sendSms } from "@/lib/sms";
@@ -58,9 +57,14 @@ export async function GET(req: NextRequest) {
   let errorMessage: string | null = null;
 
   try {
-    const employee = await getEmployeeByUsername("test.employee");
-    steps.employeeFound = Boolean(employee);
-    if (!employee) throw new Error("test.employee was not found in the Preview employee store.");
+    // Use a completely synthetic identity so no real employee record is read
+    // or modified by this infrastructure smoke test.
+    const employee = {
+      id: "preview-smoke-test-employee",
+      name: "کارمند آزمایشی",
+      phone: "09000000000",
+    };
+    steps.syntheticEmployeePrepared = true;
 
     const mealName = "غذای آزمایشی تست یکپارچه";
     const changed = await saveMealPlan(TEST_DATE_KEY, mealName);
