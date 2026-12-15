@@ -17,7 +17,7 @@ export function getTehranClock(date: Date = new Date()): TehranClock {
   }).formatToParts(date);
   const weekdayShort = parts.find((p) => p.type === "weekday")?.value ?? "Sun";
   let hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
-  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+  let minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
   if (hour === 24) hour = 0;
 
   // Temporary test clock is intentionally available only on Vercel Preview.
