@@ -158,7 +158,7 @@ export async function updateEmployee(input: {
       end
     end
     local current = employees[target]
-    current.id = incoming.id
+
     current.name = incoming.name
     current.phone = incoming.phone
     current.username = incoming.username
