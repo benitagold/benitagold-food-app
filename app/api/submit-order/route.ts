@@ -12,11 +12,8 @@ export async function POST(req: NextRequest) {
   if (process.env.VERCEL_ENV !== "production" && process.env.PREVIEW_REDIS_READY !== "true") {
     return NextResponse.json({ ok: false, error: "نسخه آزمایشی هنوز به پایگاه داده مستقل متصل نشده است." }, { status: 503 });
   }
-
   const session = getEmployeeSession(req);
-  if (!session) {
-    return NextResponse.json({ ok: false, error: "برای ثبت سفارش ابتدا وارد حساب پرسنلی خود شوید." }, { status: 401 });
-  }
+  if (!session) return NextResponse.json({ ok: false, error: "برای ثبت سفارش ابتدا وارد حساب پرسنلی خود شوید." }, { status: 401 });
 
   const employee = await getEmployeeByPhone(session.phone);
   if (!employee || (employee.sessionVersion ?? 1) !== session.sessionVersion) {
@@ -26,22 +23,17 @@ export async function POST(req: NextRequest) {
   let body: { choice?: unknown };
   try { body = await req.json(); }
   catch { return NextResponse.json({ ok: false, error: "اطلاعات ارسالی معتبر نیست." }, { status: 400 }); }
-
   const choice = body.choice;
   if (choice !== "full" && choice !== "half" && choice !== "none") {
     return NextResponse.json({ ok: false, error: "نوع سفارش را انتخاب کنید." }, { status: 400 });
   }
 
   const windowStatus = getOrderWindowStatus();
-  if (!windowStatus.isOpen) {
-    return NextResponse.json({ ok: false, error: windowStatus.message }, { status: 403 });
-  }
+  if (!windowStatus.isOpen) return NextResponse.json({ ok: false, error: windowStatus.message }, { status: 403 });
 
   const dateKey = getOrderTargetDateKey();
   const meal = await getMealPlan(dateKey);
-  if (!meal?.name?.trim()) {
-    return NextResponse.json({ ok: false, error: "هنوز غذای این روز توسط مدیر ثبت نشده است." }, { status: 409 });
-  }
+  if (!meal?.name?.trim()) return NextResponse.json({ ok: false, error: "هنوز غذای این روز توسط مدیر ثبت نشده است." }, { status: 409 });
 
   try {
     const result = await saveIndividualOrder(dateKey, {
@@ -56,8 +48,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, saved: true, unchanged: true, smsSent: false, dateKey, choice });
     }
 
-    const managerPhone = process.env.MANAGER_SMS_PHONE?.replace(/\\s+/g, "") ?? "";
-    if (!/^09\\d{9}$/.test(managerPhone)) {
+    const managerPhone = process.env.MANAGER_SMS_PHONE?.replace(/\s+/g, "") ?? "";
+    if (!/^09\d{9}$/.test(managerPhone)) {
       console.error("Employee order saved but MANAGER_SMS_PHONE is missing or invalid.");
       return NextResponse.json({
         ok: true, saved: true, smsSent: false, dateKey, choice,
@@ -74,7 +66,7 @@ export async function POST(req: NextRequest) {
       `🥘 انتخاب جدید: ${choiceLabel}`,
       `📅 تاریخ سفارش: ${dateKey}`,
       `⏰ زمان تغییر: ${formatTehranTimestamp()}`,
-    ].join("\\n");
+    ].join("\n");
 
     const sms = await sendSms({ to: managerPhone, message });
     if (!sms.ok) {
@@ -84,7 +76,6 @@ export async function POST(req: NextRequest) {
         warning: "سفارش ذخیره شد، اما پیامک تأیید به مدیر ارسال نشد. تنظیمات یا اعتبار درگاه پیامک را بررسی کنید.",
       });
     }
-
     return NextResponse.json({ ok: true, saved: true, smsSent: true, dateKey, choice });
   } catch (error) {
     console.error("Individual meal order could not be saved:", error);
