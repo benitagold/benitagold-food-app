@@ -61,6 +61,26 @@ export async function getIndividualOrderRecord(dateKey: string): Promise<Individ
   const archived = await redis.get<IndividualOrderArchive>(archiveKey(dateKey));
   return archived ? normalizeRecord(archived.record, dateKey) : emptyRecord(dateKey);
 }
+export async function getIndividualOrderHistory(limit = 30): Promise<IndividualOrderRecord[]> {
+  const dateKeys = new Set<string>();
+  const patterns = ["benitagold:individual-orders:*", "benitagold:individual-orders-archive:*"];
+  for (const pattern of patterns) {
+    let cursor = "0";
+    do {
+      const [nextCursor, keys] = await redis.scan(cursor, pattern, 200);
+      for (const key of keys) {
+        const dateKey = key.slice(key.lastIndexOf(":") + 1);
+        if (/^\\d{4}-\\d{2}-\\d{2}$/.test(dateKey)) dateKeys.add(dateKey);
+      }
+      cursor = nextCursor;
+    } while (cursor !== "0");
+  }
+  const safeLimit = Math.max(1, Math.min(90, Math.floor(limit)));
+  const orderedDates = [...dateKeys].sort((a, b) => b.localeCompare(a)).slice(0, safeLimit);
+  const history: IndividualOrderRecord[] = [];
+  for (const dateKey of orderedDates) history.push(await getIndividualOrderRecord(dateKey));
+  return history;
+}
 export async function saveIndividualOrder(
   dateKey: string,
   order: Omit<IndividualOrder, "updatedAt">,
