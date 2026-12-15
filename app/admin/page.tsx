@@ -19,6 +19,8 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [smsTestBusy, setSmsTestBusy] = useState(false);
   const [smsTestMessage, setSmsTestMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [smsLiveTestBusy, setSmsLiveTestBusy] = useState(false);
+  const [smsLiveTestMessage, setSmsLiveTestMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "warning" | "error"; text: string } | null>(null);
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [historyBusy, setHistoryBusy] = useState(false);
@@ -88,6 +90,37 @@ export default function AdminPage() {
     }
   }
 
+  async function testSmsLive() {
+    if (!password || smsLiveTestBusy) return;
+    const confirmed = window.confirm(
+      "این اقدام یک پیامک واقعی به شماره از پیش تأییدشده می‌فرستد و ممکن است از اعتبار پنل کم کند. فقط یک بار در هر ۲۴ ساعت مجاز است. ادامه می‌دهید؟"
+    );
+    if (!confirmed) return;
+
+    setSmsLiveTestBusy(true);
+    setSmsLiveTestMessage(null);
+    try {
+      const response = await fetch("/api/admin/test-sms/live", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        setSmsLiveTestMessage({ tone: "error", text: data.error ?? "ارسال آزمایشی پیامک ناموفق بود." });
+      } else {
+        setSmsLiveTestMessage({
+          tone: "success",
+          text: "درخواست ارسال توسط پنل پیامک پذیرفته شد. گوشی مقصد را برای دریافت پیامک بررسی کنید.",
+        });
+      }
+    } catch {
+      setSmsLiveTestMessage({ tone: "error", text: "پاسخ سرور دریافت نشد؛ برای جلوگیری از ارسال تکراری، دوباره کلیک نکنید و ابتدا گزارش را بررسی کنید." });
+    } finally {
+      setSmsLiveTestBusy(false);
+    }
+  }
+
   async function loadHistory() {
     if (!password || historyBusy) return;
     setHistoryBusy(true);
@@ -139,6 +172,23 @@ export default function AdminPage() {
             {smsTestMessage && (
               <p role="status" className={`mt-3 rounded-xl p-3 text-sm leading-7 ${smsTestMessage.tone === "success" ? "bg-open/10 text-open" : "bg-closed/10 text-closed"}`}>
                 {smsTestMessage.text}
+              </p>
+            )}
+          </div>
+        )}
+        {process.env.NEXT_PUBLIC_SMS_LIVE_TEST_ENABLED === "true" && (
+          <div className="mt-4 rounded-xl border-2 border-closed/30 bg-white p-3">
+            <p className="mb-2 text-sm font-bold text-closed">تست واقعی · فقط یک پیامک</p>
+            <p className="mb-3 text-xs leading-6 text-ink/65">
+              پیامک واقعی به شماره از پیش تأییدشده ارسال می‌شود و ممکن است از اعتبار پنل کم کند. محدودیت: یک بار در هر ۲۴ ساعت.
+            </p>
+            <button onClick={() => void testSmsLive()} disabled={smsLiveTestBusy || !password}
+              className="w-full rounded-xl bg-closed py-3 font-bold text-white disabled:opacity-50">
+              {smsLiveTestBusy ? "در حال ارسال درخواست..." : "📨 ارسال یک پیامک واقعی آزمایشی"}
+            </button>
+            {smsLiveTestMessage && (
+              <p role="status" className={`mt-3 rounded-xl p-3 text-sm leading-7 ${smsLiveTestMessage.tone === "success" ? "bg-open/10 text-open" : "bg-closed/10 text-closed"}`}>
+                {smsLiveTestMessage.text}
               </p>
             )}
           </div>

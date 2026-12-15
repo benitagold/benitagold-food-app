@@ -31,6 +31,9 @@ jobs:
       - name: Test SMS mock mode (no network calls)
         run: node --experimental-strip-types scripts/test-sms-mock.mjs
 
+      - name: Test Preview live SMS guard (stub provider, no real SMS)
+        run: node --experimental-strip-types scripts/test-sms-live-guard.mjs
+
       - name: Validate scripts
         run: |
           sh -n deploy/cron-loop.sh

@@ -39,19 +39,7 @@ function smsIrError(raw: SmsIrResponse | undefined): string {
 }
 
 /** Send a free-form text message through the provider selected at installation. */
-export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
-  if (!productionAllowed()) {
-    if (previewMockAllowed()) {
-      // No fetch/provider call is made in mock mode.
-      return {
-        ok: true,
-        simulated: true,
-        statusCode: 200,
-        raw: { mode: "mock", providerContacted: false },
-      };
-    }
-    return { ok: false, error: "ارسال پیامک فقط در محیط عملیاتی فعال است." };
-  }
+async function sendViaConfiguredProvider(payload: SmsPayload): Promise<SmsResult> {
   try {
     if (provider() === "smsir") {
       const apiKey = readEnvOrThrow("SMSIR_API_KEY");
@@ -104,6 +92,38 @@ export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
       : "خطای ناشناخته در ارسال پیامک";
     return { ok: false, error };
   }
+}
+
+/** Normal application SMS path: real delivery is Production-only; Preview may mock. */
+export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
+  if (!productionAllowed()) {
+    if (previewMockAllowed()) {
+      return {
+        ok: true,
+        simulated: true,
+        statusCode: 200,
+        raw: { mode: "mock", providerContacted: false },
+      };
+    }
+    return { ok: false, error: "ارسال پیامک فقط در محیط عملیاتی فعال است." };
+  }
+  return sendViaConfiguredProvider(payload);
+}
+
+/**
+ * Explicit, narrowly-scoped one-off test path. This is not used by normal
+ * application flows and is unavailable outside Preview or without an exact
+ * server-configured recipient allowlist.
+ */
+export async function sendPreviewTestSms(payload: SmsPayload): Promise<SmsResult> {
+  if (process.env.VERCEL_ENV !== "preview" || process.env.SMS_LIVE_TEST_ENABLED !== "true") {
+    return { ok: false, error: "ارسال آزمایشی واقعی فقط با مجوز فعال در Preview امکان‌پذیر است." };
+  }
+  const allowedRecipient = process.env.SMS_TEST_ALLOWED_TO?.trim() ?? "";
+  if (!/^09\d{9}$/.test(allowedRecipient) || payload.to !== allowedRecipient) {
+    return { ok: false, error: "شماره مقصد با شماره مجاز تست مطابقت ندارد." };
+  }
+  return sendViaConfiguredProvider(payload);
 }
 
 /**
