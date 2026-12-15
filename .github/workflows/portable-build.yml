@@ -31,6 +31,9 @@ jobs:
       - name: Test individual order create and update transitions (no SMS)
         run: node --experimental-strip-types scripts/test-individual-order-transitions.mjs
 
+      - name: Test manager meal reminder guard (no SMS)
+        run: node --experimental-strip-types scripts/test-manager-meal-reminder-guard.mjs
+
       - name: Test SMS mock mode (no network calls)
         run: node --experimental-strip-types scripts/test-sms-mock.mjs
 
