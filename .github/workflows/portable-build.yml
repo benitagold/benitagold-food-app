@@ -78,8 +78,18 @@ jobs:
 
       - name: Collect service logs
         if: always()
-        run: docker compose logs --no-color --tail=100 app redis-api cron
+        run: |
+          if [ -f .env ]; then
+            docker compose logs --no-color --tail=100 app redis-api cron
+          else
+            echo "Compose stack was not initialized; no service logs to collect."
+          fi
 
       - name: Stop stack and remove test data
         if: always()
-        run: docker compose down -v
+        run: |
+          if [ -f .env ]; then
+            docker compose down -v
+          else
+            echo "Compose stack was not initialized; nothing to clean up."
+          fi

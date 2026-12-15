@@ -13,7 +13,7 @@ const simulated = await sendSms({ to: "PREVIEW-ONLY-NO-RECIPIENT", message: "Pre
 assert.equal(simulated.ok, true);
 assert.equal(simulated.simulated, true);
 assert.equal(simulated.statusCode, 200);
-assert.equal((simulated.raw as { providerContacted?: boolean }).providerContacted, false);
+assert.equal(simulated.raw?.providerContacted, false);
 assert.equal(networkRequests, 0);
 
 // OTP delivery remains blocked outside Production; mock mode must not pretend
