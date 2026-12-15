@@ -82,8 +82,8 @@ export async function GET(req: NextRequest) {
       savedOrder?.phone === employee.phone;
     if (!steps.employeeOrderSavedAndReadBack) throw new Error("Preview employee order write/read-back check failed.");
 
-    const managerPhone = process.env.MANAGER_SMS_PHONE?.replace(/\\s+/g, "") ?? "";
-    if (!/^09\\d{9}$/.test(managerPhone)) throw new Error("Preview manager SMS destination is not configured.");
+    const managerPhone = process.env.MANAGER_SMS_PHONE?.replace(/\s+/g, "") ?? "";
+    if (!/^09\d{9}$/.test(managerPhone)) throw new Error("Preview manager SMS destination is not configured.");
     const sms = await sendSms({
       to: managerPhone,
       message: [
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
         `👤 کارمند: ${employee.name}`,
         `🍲 غذا: ${mealName}`,
         "🥘 انتخاب: یک پرس کامل",
-      ].join("\\n"),
+      ].join("\n"),
     });
     steps.smsMockSucceeded = sms.ok && sms.simulated === true;
     steps.providerNotContacted = sms.raw?.providerContacted === false;
