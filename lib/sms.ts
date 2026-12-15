@@ -1,7 +1,7 @@
 const IRANPAYAMAK_ENDPOINT = "https://api.iranpayamak.com/ws/v1/sms/simple";
 const SMSIR_BASE_URL = "https://api.sms.ir";
 export interface SmsPayload { to: string; message: string; }
-export interface SmsResult { ok: boolean; statusCode?: number; raw?: unknown; error?: string; }
+export interface SmsResult { ok: boolean; statusCode?: number; raw?: unknown; error?: string; simulated?: boolean; }
 interface IranPayamakResponse { status?: "success" | "error"; data?: number; messages?: string | string[] | Record<string, string | string[]> | null; }
 interface SmsIrResponse { status?: number; message?: string; data?: unknown; }
 
@@ -20,6 +20,11 @@ function provider(): "iranpayamak" | "smsir" {
 function productionAllowed(): boolean {
   return process.env.VERCEL_ENV === "production";
 }
+function previewMockAllowed(): boolean {
+  // Mocking is deliberately limited to Vercel Preview. Production ignores
+  // SMS_MODE and always follows the real provider path.
+  return process.env.VERCEL_ENV === "preview" && process.env.SMS_MODE === "mock";
+}
 function flattenMessages(messages: IranPayamakResponse["messages"]): string | undefined {
   if (!messages) return undefined;
   if (typeof messages === "string") return messages;
@@ -36,6 +41,15 @@ function smsIrError(raw: SmsIrResponse | undefined): string {
 /** Send a free-form text message through the provider selected at installation. */
 export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
   if (!productionAllowed()) {
+    if (previewMockAllowed()) {
+      // No fetch/provider call is made in mock mode.
+      return {
+        ok: true,
+        simulated: true,
+        statusCode: 200,
+        raw: { mode: "mock", providerContacted: false },
+      };
+    }
     return { ok: false, error: "ارسال پیامک فقط در محیط عملیاتی فعال است." };
   }
   try {

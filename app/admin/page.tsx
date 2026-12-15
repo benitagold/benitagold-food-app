@@ -17,6 +17,8 @@ export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [mealName, setMealName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [smsTestBusy, setSmsTestBusy] = useState(false);
+  const [smsTestMessage, setSmsTestMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "warning" | "error"; text: string } | null>(null);
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [historyBusy, setHistoryBusy] = useState(false);
@@ -60,6 +62,32 @@ export default function AdminPage() {
       setMessage({ tone: "error", text: "ارتباط با سرور برقرار نشد. وضعیت ذخیره را بررسی کنید." });
     } finally { setBusy(false); }
   }
+  async function testSmsSimulation() {
+    if (!password || smsTestBusy) return;
+    setSmsTestBusy(true);
+    setSmsTestMessage(null);
+    try {
+      const response = await fetch("/api/admin/test-sms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        setSmsTestMessage({ tone: "error", text: data.error ?? "تست شبیه‌سازی پیامک ناموفق بود." });
+      } else {
+        setSmsTestMessage({
+          tone: "success",
+          text: "شبیه‌سازی موفق بود؛ هیچ پیامکی ارسال نشد و هیچ درخواستی به پنل پیامک نرفت.",
+        });
+      }
+    } catch {
+      setSmsTestMessage({ tone: "error", text: "ارتباط با سرور برقرار نشد. دوباره تلاش کنید." });
+    } finally {
+      setSmsTestBusy(false);
+    }
+  }
+
   async function loadHistory() {
     if (!password || historyBusy) return;
     setHistoryBusy(true);
@@ -102,6 +130,19 @@ export default function AdminPage() {
           className="w-full rounded-xl bg-gold py-3 font-bold text-ink disabled:opacity-50">
           {busy ? "در حال ذخیره..." : "ثبت غذای فردا"}
         </button>
+        {process.env.NEXT_PUBLIC_SMS_SIMULATION_ENABLED === "true" && (
+          <div className="mt-4">
+            <button onClick={() => void testSmsSimulation()} disabled={smsTestBusy || !password}
+              className="w-full rounded-xl border-2 border-gold bg-white py-3 font-bold text-ink disabled:opacity-50">
+              {smsTestBusy ? "در حال آزمایش..." : "🧪 تست شبیه‌سازی پیامک (بدون ارسال واقعی)"}
+            </button>
+            {smsTestMessage && (
+              <p role="status" className={`mt-3 rounded-xl p-3 text-sm leading-7 ${smsTestMessage.tone === "success" ? "bg-open/10 text-open" : "bg-closed/10 text-closed"}`}>
+                {smsTestMessage.text}
+              </p>
+            )}
+          </div>
+        )}
         {message && <p role="status" className={`mt-4 rounded-xl p-3 text-sm leading-7 ${
           message.tone === "success"
             ? "bg-open/10 text-open"

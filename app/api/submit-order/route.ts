@@ -70,6 +70,12 @@ export async function POST(req: NextRequest) {
     ].join("\n");
 
     const sms = await sendSms({ to: managerPhone, message });
+    if (sms.ok && sms.simulated === true) {
+      return NextResponse.json({
+        ok: true, saved: true, smsSent: false, smsSimulated: true, dateKey, choice,
+        warning: "پیامک در Preview شبیه‌سازی شد؛ هیچ پیامک واقعی ارسال نشده است.",
+      });
+    }
     if (!sms.ok) {
       console.error("Employee order saved but manager confirmation SMS failed:", sms.error);
       return NextResponse.json({

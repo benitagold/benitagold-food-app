@@ -28,6 +28,9 @@ jobs:
       - name: Test Preview Redis keyspace isolation
         run: node --experimental-strip-types scripts/test-redis-prefix.mjs
 
+      - name: Test SMS mock mode (no network calls)
+        run: node --experimental-strip-types scripts/test-sms-mock.mjs
+
       - name: Validate scripts
         run: |
           sh -n deploy/cron-loop.sh
