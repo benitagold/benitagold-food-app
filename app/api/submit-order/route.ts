@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
     const result = await saveIndividualOrder(dateKey, {
       name: employee.name,
       phone: employee.phone,
+      employeeId: employee.id,
       choice: choice as OrderChoice,
     });
     if (result === "locked") {
