@@ -64,7 +64,7 @@ export class Redis {
       if (!Array.isArray(value) || value.length < 2 || !Array.isArray(value[1])) {
         throw new Error("Redis SCAN returned an invalid response.");
       }
-      return [String(value[0]), value[1].map(String)];
+      return [String(value[0]), value[1].map(String)] as [string, string[]];
     });
   }
 
