@@ -40,6 +40,13 @@ jobs:
       - name: Verify Redis, app, auth configuration, and scheduler
         run: deploy/verify-install.sh http://127.0.0.1:3000
 
+      - name: Test employee login and session invalidation
+        run: |
+          set -a
+          . ./.env
+          set +a
+          node scripts/test-auth-smoke.mjs
+
       - name: Collect service logs
         if: always()
         run: docker compose logs --no-color --tail=100 app redis-api cron
