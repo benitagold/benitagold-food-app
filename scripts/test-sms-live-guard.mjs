@@ -29,7 +29,7 @@ assert.equal(networkRequests, 0);
 
 process.env.SMS_LIVE_TEST_ENABLED = "true";
 const deniedWrongRecipient = await sendPreviewTestSms({
-  to: "09000000000",
+  to: "09111111111",
   message: "CI should not send",
 });
 assert.equal(deniedWrongRecipient.ok, false);
