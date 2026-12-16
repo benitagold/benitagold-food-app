@@ -93,7 +93,7 @@ export default function AdminPage() {
   async function testSmsLive() {
     if (!password || smsLiveTestBusy) return;
     const confirmed = window.confirm(
-      "این اقدام یک پیامک واقعی به شماره از پیش تأییدشده می‌فرستد و ممکن است از اعتبار پنل کم کند. فقط یک بار در هر ۲۴ ساعت مجاز است. ادامه می‌دهید؟"
+      "این اقدام فقط یک بار در کل این نسخه آزمایشی، یک پیامک واقعی به شماره مدیرِ ثبت‌شده در تنظیمات سرور می‌فرستد و ممکن است از اعتبار پنل کم کند. ادامه می‌دهید؟"
     );
     if (!confirmed) return;
 
@@ -180,7 +180,7 @@ export default function AdminPage() {
           <div className="mt-4 rounded-xl border-2 border-closed/30 bg-white p-3">
             <p className="mb-2 text-sm font-bold text-closed">تست واقعی · فقط یک پیامک</p>
             <p className="mb-3 text-xs leading-6 text-ink/65">
-              پیامک واقعی به شماره از پیش تأییدشده ارسال می‌شود و ممکن است از اعتبار پنل کم کند. محدودیت: یک بار در هر ۲۴ ساعت.
+              پیامک واقعی فقط به شماره مدیرِ ذخیره‌شده در سرور ارسال می‌شود و ممکن است از اعتبار پنل کم کند. این تست فقط یک تلاش دارد.
             </p>
             <button onClick={() => void testSmsLive()} disabled={smsLiveTestBusy || !password}
               className="w-full rounded-xl bg-closed py-3 font-bold text-white disabled:opacity-50">
