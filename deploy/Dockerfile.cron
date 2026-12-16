@@ -1,0 +1,6 @@
+FROM alpine:3.20
+RUN apk add --no-cache curl tzdata
+COPY deploy/cron-loop.sh /usr/local/bin/cron-loop
+RUN chmod +x /usr/local/bin/cron-loop
+ENV TZ=Asia/Tehran
+ENTRYPOINT ["/usr/local/bin/cron-loop"]

@@ -1,25 +1,26 @@
-
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
-      "path": "/api/cron/check-gallery",
-      "schedule": "45 6 * * *"
-    },
-    {
-      "path": "/api/cron/notify-open",
-      "schedule": "30 5 * * *"
-    },
-    {
       "path": "/api/cron/final-report",
-      "schedule": "30 7 * * *"
+      "schedule": "30 5 * * *"
     }
   ],
   "schedules": {
     "manager-meal-reminder": {
       "schedule": "*/15 18-23 * * *",
       "timezone": "Asia/Tehran",
-      "path": "/api/cron/manager-meal-reminder",
+      "function": "api/schedules/manager-meal-reminder",
       "jitter": 15
+    }
+  },
+  "functions": {
+    "app/api/schedules/manager-meal-reminder/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   }
 }

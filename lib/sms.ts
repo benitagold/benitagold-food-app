@@ -1,18 +1,29 @@
-const SMS_ENDPOINT = "https://api.iranpayamak.com/ws/v1/sms/simple";
+const IRANPAYAMAK_ENDPOINT = "https://api.iranpayamak.com/ws/v1/sms/simple";
+const SMSIR_BASE_URL = "https://api.sms.ir";
 export interface SmsPayload { to: string; message: string; }
-export interface SmsResult { ok: boolean; statusCode?: number; raw?: unknown; error?: string; }
+export interface SmsResult { ok: boolean; statusCode?: number; raw?: unknown; error?: string; simulated?: boolean; }
+interface IranPayamakResponse { status?: "success" | "error"; data?: number; messages?: string | string[] | Record<string, string | string[]> | null; }
+interface SmsIrResponse { status?: number; message?: string; data?: unknown; }
+
 function readEnvOrThrow(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Missing required environment variable "${name}".`);
   return value;
 }
-interface IranPayamakResponse { status?: "success" | "error"; data?: number; messages?: string | string[] | Record<string, string | string[]> | null; }
-function buildRequest(payload: SmsPayload): { url: string; init: RequestInit } {
-  const body = { text: payload.message, line_number: readEnvOrThrow("IRANPAYAMAK_LINE_NUMBER"),
-    recipients: [payload.to], number_format: "english", schedule: null };
-  return { url: SMS_ENDPOINT, init: { method: "POST", headers: {
-    "Content-Type": "application/json", Accept: "application/json", "Api-Key": readEnvOrThrow("IRANPAYAMAK_API_KEY"),
-  }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) } };
+function provider(): "iranpayamak" | "smsir" {
+  const value = (process.env.SMS_PROVIDER || "iranpayamak").toLowerCase();
+  if (value !== "iranpayamak" && value !== "smsir") {
+    throw new Error("SMS_PROVIDER must be iranpayamak or smsir.");
+  }
+  return value;
+}
+function productionAllowed(): boolean {
+  return process.env.VERCEL_ENV === "production";
+}
+function previewMockAllowed(): boolean {
+  // Mocking is deliberately limited to Vercel Preview. Production ignores
+  // SMS_MODE and always follows the real provider path.
+  return process.env.VERCEL_ENV === "preview" && process.env.SMS_MODE === "mock";
 }
 function flattenMessages(messages: IranPayamakResponse["messages"]): string | undefined {
   if (!messages) return undefined;
@@ -20,30 +31,136 @@ function flattenMessages(messages: IranPayamakResponse["messages"]): string | un
   if (Array.isArray(messages)) return messages.join(" — ");
   return Object.entries(messages).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" | ");
 }
-export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
-  // This app's messaging integration is production-only. Block local and
-  // Preview invocations centrally so no route can accidentally send live SMS.
-  if (process.env.VERCEL_ENV !== "production") {
-    return { ok: false, error: "ارسال پیامک فقط در محیط Production فعال است." };
-  }
+async function parseJson(response: Response): Promise<unknown> {
+  try { return await response.json(); } catch { return undefined; }
+}
+function smsIrError(raw: SmsIrResponse | undefined): string {
+  return raw?.message || "سرویس SMS.ir ارسال را تأیید نکرد.";
+}
 
+/** Send a free-form text message through the provider selected at installation. */
+async function sendViaConfiguredProvider(payload: SmsPayload): Promise<SmsResult> {
   try {
-    const { url, init } = buildRequest(payload);
-    const response = await fetch(url, init);
-    let raw: IranPayamakResponse | undefined;
-    try { raw = await response.json(); } catch { raw = undefined; }
+    if (provider() === "smsir") {
+      const apiKey = readEnvOrThrow("SMSIR_API_KEY");
+      const lineNumber = Number(readEnvOrThrow("SMSIR_LINE_NUMBER"));
+      if (!Number.isSafeInteger(lineNumber) || lineNumber <= 0) {
+        return { ok: false, error: "شماره خط SMS.ir نامعتبر است." };
+      }
+      const response = await fetch(`${SMSIR_BASE_URL}/v1/send/bulk`, {
+        method: "POST",
+        headers: { "X-API-KEY": apiKey, Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ lineNumber, messageText: payload.message, mobiles: [payload.to] }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const raw = await parseJson(response) as SmsIrResponse | undefined;
+      if (!response.ok || (raw?.status !== 1 && raw?.status !== 200)) {
+        return { ok: false, statusCode: response.status, raw, error: smsIrError(raw) };
+      }
+      return { ok: true, statusCode: response.status, raw };
+    }
+
+    const body = {
+      text: payload.message,
+      line_number: readEnvOrThrow("IRANPAYAMAK_LINE_NUMBER"),
+      recipients: [payload.to],
+      number_format: "english",
+    };
+    const response = await fetch(IRANPAYAMAK_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "Api-Key": readEnvOrThrow("IRANPAYAMAK_API_KEY"),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const raw = await parseJson(response) as IranPayamakResponse | undefined;
     if (!response.ok) {
       const detail = raw ? flattenMessages(raw.messages) ?? JSON.stringify(raw) : undefined;
-      return { ok: false, statusCode: response.status, raw, error: `SMS gateway responded with HTTP ${response.status}${detail ? ` — ${detail}` : ""}` };
+      return { ok: false, statusCode: response.status, raw, error: `درگاه پیامک پاسخ HTTP ${response.status} برگرداند${detail ? ` — ${detail}` : ""}` };
     }
-    if (raw?.status === "error") return { ok: false, statusCode: response.status, raw,
-      error: flattenMessages(raw.messages) ?? "سرویس پیامک خطای نامشخصی برگرداند." };
+    if (raw?.status === "error") {
+      return { ok: false, statusCode: response.status, raw, error: flattenMessages(raw.messages) ?? "سرویس پیامک خطای نامشخصی برگرداند." };
+    }
     return { ok: true, statusCode: response.status, raw };
   } catch (err) {
     const error = err instanceof Error
       ? err.name === "TimeoutError" || err.name === "AbortError" ? "زمان اتصال به سرویس پیامک تمام شد (timeout)." : err.message
       : "خطای ناشناخته در ارسال پیامک";
     return { ok: false, error };
+  }
+}
+
+/** Normal application SMS path: real delivery is Production-only; Preview may mock. */
+export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
+  if (!productionAllowed()) {
+    if (previewMockAllowed()) {
+      return {
+        ok: true,
+        simulated: true,
+        statusCode: 200,
+        raw: { mode: "mock", providerContacted: false },
+      };
+    }
+    return { ok: false, error: "ارسال پیامک فقط در محیط عملیاتی فعال است." };
+  }
+  return sendViaConfiguredProvider(payload);
+}
+
+/**
+ * Explicit, narrowly-scoped one-off test path. This is not used by normal
+ * application flows and is unavailable outside Preview. The only permitted
+ * destination is the manager phone stored in server-side environment config.
+ */
+export async function sendPreviewTestSms(payload: SmsPayload): Promise<SmsResult> {
+  if (process.env.VERCEL_ENV !== "preview" || process.env.SMS_LIVE_TEST_ENABLED !== "true") {
+    return { ok: false, error: "ارسال آزمایشی واقعی فقط با مجوز فعال در Preview امکان‌پذیر است." };
+  }
+  const managerPhone = process.env.MANAGER_SMS_PHONE?.trim() ?? "";
+  if (!/^09\d{9}$/.test(managerPhone) || payload.to !== managerPhone) {
+    return { ok: false, error: "شماره مقصد فقط باید شماره مدیرِ پیکربندی‌شده در سرور باشد." };
+  }
+  return sendViaConfiguredProvider(payload);
+}
+
+/**
+ * Send an OTP using the selected provider. SMS.ir requires a pre-approved
+ * verification template in the SMS.ir panel; its numeric template ID and
+ * named placeholder are supplied through environment variables.
+ */
+export async function sendVerificationCode(to: string, code: string): Promise<SmsResult> {
+  if (!productionAllowed()) {
+    return { ok: false, error: "ارسال کد تأیید فقط در محیط عملیاتی فعال است." };
+  }
+  if (provider() === "iranpayamak") {
+    return sendSms({ to, message: `کد ورود شما به سامانه سفارش غذای بنیتاگلد: ${code}\nاعتبار کد: ۵ دقیقه` });
+  }
+  try {
+    const apiKey = readEnvOrThrow("SMSIR_API_KEY");
+    const templateId = Number(readEnvOrThrow("SMSIR_OTP_TEMPLATE_ID"));
+    if (!Number.isSafeInteger(templateId) || templateId <= 0) {
+      return { ok: false, error: "شناسه قالب تأیید SMS.ir نامعتبر است." };
+    }
+    const parameterName = process.env.SMSIR_OTP_PARAMETER_NAME?.trim() || "Code";
+    const response = await fetch(`${SMSIR_BASE_URL}/v1/send/verify/`, {
+      method: "POST",
+      headers: { "X-API-KEY": apiKey, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mobile: to,
+        templateId,
+        parameters: [{ name: parameterName, value: code }],
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const raw = await parseJson(response) as SmsIrResponse | undefined;
+    if (!response.ok || (raw?.status !== 1 && raw?.status !== 200)) {
+      return { ok: false, statusCode: response.status, raw, error: smsIrError(raw) };
+    }
+    return { ok: true, statusCode: response.status, raw };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "خطای ناشناخته در ارسال کد تأیید SMS.ir" };
   }
 }
 export interface PortionCounts { full: number; half: number; }
