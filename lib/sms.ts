@@ -112,16 +112,16 @@ export async function sendSms(payload: SmsPayload): Promise<SmsResult> {
 
 /**
  * Explicit, narrowly-scoped one-off test path. This is not used by normal
- * application flows and is unavailable outside Preview or without an exact
- * server-configured recipient allowlist.
+ * application flows and is unavailable outside Preview. The only permitted
+ * destination is the manager phone stored in server-side environment config.
  */
 export async function sendPreviewTestSms(payload: SmsPayload): Promise<SmsResult> {
   if (process.env.VERCEL_ENV !== "preview" || process.env.SMS_LIVE_TEST_ENABLED !== "true") {
     return { ok: false, error: "ارسال آزمایشی واقعی فقط با مجوز فعال در Preview امکان‌پذیر است." };
   }
-  const allowedRecipient = process.env.SMS_TEST_ALLOWED_TO?.trim() ?? "";
-  if (!/^09\d{9}$/.test(allowedRecipient) || payload.to !== allowedRecipient) {
-    return { ok: false, error: "شماره مقصد با شماره مجاز تست مطابقت ندارد." };
+  const managerPhone = process.env.MANAGER_SMS_PHONE?.trim() ?? "";
+  if (!/^09\d{9}$/.test(managerPhone) || payload.to !== managerPhone) {
+    return { ok: false, error: "شماره مقصد فقط باید شماره مدیرِ پیکربندی‌شده در سرور باشد." };
   }
   return sendViaConfiguredProvider(payload);
 }
