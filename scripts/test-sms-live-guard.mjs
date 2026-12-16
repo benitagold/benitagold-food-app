@@ -15,7 +15,7 @@ globalThis.fetch = async (url, init) => {
 process.env.SMS_PROVIDER = "iranpayamak";
 process.env.IRANPAYAMAK_API_KEY = "ci-only-fake-api-key";
 process.env.IRANPAYAMAK_LINE_NUMBER = "300000000";
-process.env.SMS_TEST_ALLOWED_TO = "09000000000";
+process.env.MANAGER_SMS_PHONE = "09000000000";
 process.env.VERCEL_ENV = "preview";
 process.env.SMS_MODE = "mock";
 process.env.SMS_LIVE_TEST_ENABLED = "false";
