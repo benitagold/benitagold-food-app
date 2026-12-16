@@ -65,7 +65,6 @@ async function sendViaConfiguredProvider(payload: SmsPayload): Promise<SmsResult
       line_number: readEnvOrThrow("IRANPAYAMAK_LINE_NUMBER"),
       recipients: [payload.to],
       number_format: "english",
-      schedule: null,
     };
     const response = await fetch(IRANPAYAMAK_ENDPOINT, {
       method: "POST",
