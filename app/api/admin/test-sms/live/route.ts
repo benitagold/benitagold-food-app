@@ -33,9 +33,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "رمز مدیر صحیح نیست." }, { status: 401 });
   }
 
-  const recipient = process.env.SMS_TEST_ALLOWED_TO?.trim() ?? "";
+  // The destination is fixed server-side to the Preview manager phone.
+  // Never accept a recipient from the browser request.
+  const recipient = process.env.MANAGER_SMS_PHONE?.trim() ?? "";
   if (!/^09\d{9}$/.test(recipient)) {
-    return NextResponse.json({ ok: false, error: "شماره مقصد تست در تنظیمات Preview معتبر نیست." }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "شماره مدیر برای تست پیامک در تنظیمات Preview معتبر نیست." }, { status: 503 });
   }
 
   let redis: Redis;
@@ -48,18 +50,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "اتصال Redis آزمایشی پیکربندی نشده است؛ پیامکی ارسال نشد." }, { status: 503 });
   }
 
-  // Claim the single test slot before the provider call to prevent duplicate
-  // clicks or concurrent requests. The Preview Redis namespace is prefixed.
+  // Persist the one-time claim before contacting the provider. It has no TTL:
+  // even a timeout keeps the slot claimed, avoiding an accidental duplicate.
+  // Redis keys are isolated by the Preview namespace.
   const key = `benitagold:sms-live-test:once:${createHash("sha256").update(recipient).digest("hex")}`;
-  let claimed = false;
   try {
-    const result = await redis.set(key, "claimed", { ex: 24 * 60 * 60, nx: true });
+    const result = await redis.set(key, "claimed", { nx: true });
     if (result !== "OK") {
-      return NextResponse.json({ ok: false, error: "سهمیه تست واقعی برای این شماره در ۲۴ ساعت گذشته استفاده شده است." }, { status: 429 });
+      return NextResponse.json({ ok: false, error: "تست واقعی قبلاً شروع شده است؛ برای جلوگیری از ارسال تکراری، درخواست دیگری پذیرفته نمی‌شود." }, { status: 429 });
     }
-    claimed = true;
   } catch {
-    return NextResponse.json({ ok: false, error: "ثبت محدودیت یک‌بارمصرف در Redis ناموفق بود؛ برای جلوگیری از ارسال تکراری، پیامکی ارسال نشد." }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "ثبت محدودیت یک‌بارمصرف در Redis ناموفق بود؛ پیامکی ارسال نشد." }, { status: 503 });
   }
 
   const result = await sendPreviewTestSms({
@@ -68,7 +69,8 @@ export async function POST(req: NextRequest) {
   });
 
   if (!result.ok) {
-    if (claimed) await redis.del(key).catch(() => 0);
+    // Keep the one-time claim even on provider failure: a timeout can leave
+    // delivery status uncertain, and retrying could send a duplicate.
     console.error("Preview live SMS test failed:", result.error);
     return NextResponse.json({
       ok: false,
